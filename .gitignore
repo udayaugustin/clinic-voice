@@ -1,0 +1,16 @@
+node_modules/
+.env
+*.env
+!.env.example
+server/uploads/
+app/build/
+.dart_tool/
+.DS_Store
+CLAUDE.md
+TemporaryDirectory.*/
+_Users_*
+*.lock
+!package-lock.json
+!pubspec.lock
+!Podfile.lock
+*.docx
