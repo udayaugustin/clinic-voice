@@ -1,96 +1,120 @@
-# Clinic Visit Assistant — API contract
+# Clinic Voice API — v2 (two-stage visit)
 
-Base URL: `http://localhost:4000` (iOS simulator and web both reach the Mac's localhost).
-All requests except `GET /health` and `GET /users` send header `x-user-id: <user id>`.
-The server enforces roles; a wrong role returns `403 {"error": "..."}`.
-Errors are always `{ "error": "message" }` with a 4xx/5xx status.
-Dates are `YYYY-MM-DD`; timestamps are ISO 8601.
+Base URL `http://localhost:4000`. Every request except `/health` and `/users` sends `x-user-id`.
+Errors: `{ "error": "message" }`. Dates `YYYY-MM-DD`; timestamps ISO with `+05:30`.
 
-## Roles and seeded users
-| id | name | role |
+Users: `u_assistant` (Priya, front desk attendant, role `assistant`), `u_doctor` (Dr. Meena, role `doctor`), `u_staff` (Ravi, billing and appointments, role `staff`).
+
+## Visit lifecycle
+```
+intake ──stop──► intake_review ──save──► waiting ──doctor start──► consulting ──stop──► review ──sign──► signed
+(attendant records)  (attendant checks form)  (in doctor queue)   (doctor records)    (doctor checks form)
+```
+
+## Objects
+**Encounter**
+```json
+{ "id", "status", "visit_date", "language",
+  "patient": null | { "id","name","age","gender","dob","phone","mrn" },
+  "consent": { "patient": true, "relative": null, "doctor": true },
+  "turns": [Turn], "items": [Item], "actions": [Action], "notes": [Note],
+  "signed_at", "signed_by" }
+```
+**Turn**: one utterance. Each 10-second chunk produces 0..n turns.
+```json
+{ "id", "phase": "intake"|"consult", "chunk": 3, "seq": 302,
+  "speaker_role": "attendant"|"doctor"|"patient"|"relative"|"unknown",
+  "original_text", "original_lang", "translation_en", "translation_edited",
+  "status": "ok"|"failed", "error" }
+```
+**Item**: one filled form field. A field can have several items, for example two medicines.
+```json
+{ "id", "phase": "intake"|"consult", "field": "<field key>", "category": "<same as field>",
+  "subject": "patient"|"relative", "subject_label",
+  "text": "display value",
+  "details": { ...field-specific },
+  "source_turn_id", "original_phrase", "translation_phrase",
+  "flagged", "flag_reason",
+  "review_status": "pending"|"accepted"|"edited"|"omitted",   // UI: pending / Agree / Edited / Disagree
+  "edited_text", "clinician_added" }
+```
+
+### Intake form fields (`phase: "intake"`), in display order
+| field | details |
+|---|---|
+| `name` | `{}` (text = full name) |
+| `age` | `{ "years": 68 }` |
+| `gender` | `{}` |
+| `phone` | `{}` |
+| `allergy` | `{ "allergen", "allergy_status": "present"|"denied"|"unknown", "reaction" }` (subject may be relative → flagged) |
+| `current_medication` | `{ "name", "dose", "frequency" }` |
+| `reason` | `{}` (reason for visit, in the patient's words) |
+| `vitals` | `{ "bp": "130/85", "temperature": "98.6 F", "weight": "62 kg", "pulse": "78" }` (any subset) |
+
+### Consult form fields (`phase: "consult"`), in display order
+| field | label in UI | details |
 |---|---|---|
-| `u_assistant` | Priya (Clinic assistant) | assistant |
-| `u_doctor` | Dr. Meena Raman | doctor |
-| `u_staff` | Ravi (Front desk) | staff |
+| `chief_complaint` | Chief complaint | `{}` |
+| `history` | Symptoms & history | `{}` |
+| `examination` | Examination | `{}` |
+| `diagnosis` | Diagnosis / assessment | `{}` |
+| `treatment_given` | Treatment given today | `{ "service", "fee_code" }` (billable) |
+| `medication` | Medicines prescribed | `{ "name", "dose", "frequency", "duration", "instructions" }` |
+| `test` | Tests ordered | `{ "condition"? }` (conditional → flagged) |
+| `concern` | Patient's other concerns | `{}` |
+| `follow_up` | Follow-up | `{ "interval_text", "proposed_date" }` (vague → flagged, no date) |
 
-## Health / session
-- `GET /health` → `{ ok: true, mode: "live" | "demo", stt: bool, llm: bool }`
-  `demo` means no Sarvam/Anthropic keys: audio turns are rejected, scripted turns and rule-based extraction are used.
-- `GET /users` → `[{ id, name, role }]`
+## Endpoints
+- `GET /health` → `{ ok, mode, stt, stt_provider, llm, today, chunk_seconds: 10 }`
+- `GET /users`
+- `GET /patients?q=` (assistant, doctor) → `[Patient]`
 
-## Patients (assistant)
-- `GET /patients?q=<text>` → `[{ id, name, dob, phone, mrn }]`
-- Patient identity is confirmed in the app by matching **two identifiers** (name + DOB or phone).
+**Front desk (assistant)**
+- `POST /encounters` `{ patient_id: "p_x" | null, language, consent }` → Encounter, status `intake`. `patient_id: null` means a new patient. If consent is declined, send `manual_note` and the status becomes `intake_review` with no recording.
+- `POST /encounters/:id/chunks` multipart: `audio` (wav/m4a/webm), `chunk` (int, 0-based), `language`. Allowed while status is `intake` (assistant) or `consulting` (doctor). Returns `{ turns: [Turn] }`, the new turns from that chunk. On speech-to-text failure it returns one `failed` turn, so the gap stays visible. Silence returns `{ turns: [] }`.
+- `POST /encounters/:id/demo-script` → appends the scripted turns for the **current phase** (intake or consult) → Encounter.
+- `POST /encounters/:id/turns/text` `{ speaker_role, original_text, original_lang, translation_en? }` → Turn (typed fallback, current phase).
+- `POST /encounters/:id/intake/finish` → fills intake items, status `intake_review` → Encounter.
+- `PATCH /items/:id` `{ review_status, edited_text? }`. The assistant may edit intake items while in `intake_review`. The doctor may edit consult items in `review`, and may also edit intake allergy items in `review`.
+- `POST /encounters/:id/items` `{ field, text, subject? }` → adds a typed item to the current form.
+- `POST /encounters/:id/intake/save` `{ name?, age?, gender?, phone? }` (optional overrides) → creates the patient if new, else updates their phone, age and gender. Status becomes `waiting`. 409 if a new patient has no name.
 
-## Encounters
-Encounter object:
-```json
-{
-  "id": "uuid", "patient": {Patient}, "doctor": {id,name}, "visit_date": "2026-12-01",
-  "language": "ta-IN" | "en-IN",
-  "consent": { "patient": true, "relative": true, "doctor": true },
-  "manual_note": null | "text",
-  "status": "capturing" | "extracting" | "review" | "signed",
-  "signed_at": null | ts, "signed_by": null | {id,name},
-  "turns": [Turn], "items": [DraftItem], "actions": [Action], "notes": [Note]
-}
-```
-Turn:
-```json
-{ "id": "uuid", "seq": 1, "speaker_role": "doctor"|"patient"|"relative"|"unknown",
-  "original_text": "எனக்கு ...", "original_lang": "ta-IN",
-  "translation_en": "I get a rash...", "translation_edited": null | "corrected text",
-  "status": "ok" | "failed", "error": null, "created_at": ts, "has_audio": bool }
-```
-DraftItem:
-```json
-{ "id": "uuid", "category": "summary"|"symptom"|"assessment"|"allergy"|"treatment_given"|"test"|"follow_up",
-  "subject": "patient" | "relative", "subject_label": "Patient" | "Relative (daughter)",
-  "text": "Penicillin — rash (reported by relative about themselves)",
-  "details": { "allergen": "penicillin", "allergy_status": "present"|"denied"|"unknown",
-               "reaction": "rash", "interval_text": "two weeks", "proposed_date": "2026-12-15",
-               "fee_code": "DRESS" },
-  "source_turn_id": "uuid" | null, "original_phrase": "...", "translation_phrase": "...",
-  "flagged": true, "flag_reason": "Allergy reported by relative — confirm who it applies to",
-  "review_status": "pending"|"accepted"|"edited"|"omitted",
-  "edited_text": null | "text", "clinician_added": false }
-```
-Action (one per approved output, stable id):
-```json
-{ "id": "<encounterId>:note" | "<encounterId>:followup" | "<encounterId>:billing",
-  "kind": "note"|"followup"|"billing", "status": "pending"|"done"|"failed",
-  "error": null | "text", "attempts": 1 }
-```
+**Doctor**
+- `GET /encounters?status=waiting|review|signed` → `[{ id, status, visit_date, patient, reason, flagged_count, item_count, allergy_summary }]`
+- `GET /encounters/:id` → Encounter. Staff get 403.
+- `POST /encounters/:id/consult/start` → status `consulting`.
+- `POST /encounters/:id/chunks`: same as above, during `consulting`.
+- `POST /encounters/:id/consult/finish` → fills consult items, status `review`.
+- `PATCH /turns/:id` `{ translation_edited }` (in review)
+- `POST /encounters/:id/approve` `{ simulate_billing_failure? }` → 409 while flagged items are pending. Idempotent.
+- `POST /actions/:id/retry`
 
-### Endpoints
-- `POST /encounters` (assistant) body `{ patient_id, doctor_id, language, consent, visit_date? }` → Encounter.
-  If any consent is false, body may include `manual_note`; status goes straight to `review` with no capture.
-- `GET /encounters?status=review` (doctor/assistant) → `[EncounterSummary {id, patient, visit_date, status, flagged_count, item_count}]`
-- `GET /encounters/:id` → Encounter (full)
-- `POST /encounters/:id/turns` (assistant) **multipart**: `audio` file (wav/m4a/webm), `speaker_role`, `language` (`ta-IN`|`en-IN`|`unknown`) → Turn.
-  On STT failure the turn is saved with `status: "failed"` (the gap stays visible), HTTP 200.
-- `POST /encounters/:id/turns/text` (assistant) JSON `{ speaker_role, original_text, original_lang, translation_en? }` → Turn
-  (used by the scripted demo and typed notes; server translates if `translation_en` missing and keys exist).
-- `POST /encounters/:id/demo-script` (assistant) → loads the fictional 1-December script turns → Encounter
-- `PATCH /turns/:id` (doctor) `{ translation_edited }` → Turn (original kept)
-- `POST /encounters/:id/finish` (assistant) → runs extraction, status → `review` → Encounter
-- `PATCH /items/:id` (doctor) `{ review_status, edited_text? , subject?, details? }` → DraftItem
-- `POST /encounters/:id/items` (doctor) `{ category, text, subject }` → DraftItem (`clinician_added: true`)
-- `POST /encounters/:id/approve` (doctor) `{ simulate_billing_failure?: bool }` → Encounter
-  409 if any flagged item is still `pending`. Idempotent: a second call creates nothing new; it only re-runs actions not `done`.
-- `POST /actions/:id/retry` (doctor/staff) → Action
+**Staff**: unchanged. `GET /queue`, `GET /slots?date=`, `POST /followups/:id/book`, `PATCH /invoice-lines/:id`, `POST /invoices/:id/issue`.
 
-## Staff queue
-- `GET /queue` (staff) →
-```json
-{ "followups": [ { "id", "encounter_id", "patient", "interval_text", "proposed_date",
-                    "status": "open"|"booked", "slot": null | "2026-12-15T10:20:00+05:30" } ],
-  "invoices": [ { "id", "encounter_id", "patient", "status": "draft"|"unpaid", "total": 350,
-                  "lines": [ { "id", "description", "fee_code", "amount": 350 | null,
-                               "confirmed": false, "flag": null | "No matching fee" } ] } ],
-  "pending_actions": [Action] }
-```
-- `GET /slots?date=2026-12-15` → `[ { "start": ts, "available": bool } ]` (20-min slots 10:00–13:00 IST)
-- `POST /followups/:id/book` `{ slot }` → Followup; `409 { error, alternatives: [ts] }` if taken
-- `PATCH /invoice-lines/:id` `{ amount, confirmed: true }` → line
-- `POST /invoices/:id/issue` → Invoice (`status: "unpaid"`); 409 if any line unconfirmed
+## Live streaming (v3): `WS /live`
+
+This is the preferred way to capture. The app streams raw audio; the server cuts it at natural pauses, transcribes each utterance in parallel and pushes results back. The chunk upload endpoint remains as a fallback.
+
+Connect: `ws://localhost:4000/live?encounter=<id>&user=<user id>`. The server checks role and status exactly as for `/chunks`.
+
+**Client → server**
+- Binary frames: raw **PCM 16-bit little-endian, 16 kHz, mono**. Send each frame as the recorder delivers it (~20–100 ms).
+- Text `{"type":"pause"}` / `{"type":"resume"}`. A pause flushes the current utterance.
+- Text `{"type":"stop"}` flushes the last utterance and waits for all transcriptions, then replies `{"type":"stopped"}`. After that the client calls `.../intake/finish` or `.../consult/finish` over HTTP.
+
+**Server → client** (JSON text frames)
+- `{"type":"ready", "phase":"intake"|"consult"}`
+- `{"type":"level", "speaking": true|false}`: voice-activity state, for the UI's "listening / hearing speech" indicator.
+- `{"type":"segment", "id": 7, "state": "transcribing", "seconds": 3.2}`: an utterance was cut and sent for transcription. Show a placeholder.
+- `{"type":"turns", "segment": 7, "turns": [Turn]}`: the transcribed turns for that utterance. Replace the placeholder. Segments may finish out of order; order by `turn.seq`.
+- `{"type":"segment_failed", "id": 7, "turn": Turn}`: a gap card.
+- `{"type":"draft", "phase", "items": [Item-like, unsaved], "at": iso}`: the **live draft**, re-computed in the background every few new turns while recording. Show it as a "Filling in…" preview of the form. These items have no ids and are not saved.
+- `{"type":"stopped"}`
+- `{"type":"error", "error": "..."}`
+
+**Finish = agent pipeline.** `POST .../intake/finish` and `.../consult/finish` now run three steps:
+1. **Draft:** Claude fills the form.
+2. **Verify:** a second Claude pass checks every item against its source turn. It drops unsupported or invented items, fixes wrong attribution, negation or numbers, and flags anything uncertain.
+3. **Rules:** source-turn check, date maths and fee matching.
+
+Items carry `details.verified: true` and, when the verifier changed them, `details.verifier_note`. The response is unchanged (Encounter).

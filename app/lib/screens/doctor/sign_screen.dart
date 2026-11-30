@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../api.dart';
+import '../../field_pickers.dart';
+import '../../form_view.dart';
 import '../../widgets.dart';
 
 class SignScreen extends StatefulWidget {
@@ -64,12 +66,49 @@ class _SignScreenState extends State<SignScreen> {
     }
   }
 
+  Future<void> _addFollowUp(Json enc) async {
+    final api = context.read<Api>();
+    final v = await pickFieldValue(
+      context,
+      field: 'follow_up',
+      label: 'follow-up',
+      visitDate: enc['visit_date'] as String?,
+    );
+    if (v == null || !mounted) return;
+    try {
+      await api.addItem(enc['id'], {
+        'field': 'follow_up',
+        'category': 'follow_up',
+        'text': v.text,
+        'details': v.details,
+      });
+      final r = await api.encounter(enc['id']);
+      setState(() => _result = r);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final enc = _result ?? widget.encounter;
     final patient = Json.from(enc['patient'] ?? {});
-    final items = List<Json>.from(enc['items'] ?? const []);
-    final kept = items.where((i) => i['review_status'] != 'omitted').toList();
+    final items = List<Json>.from(enc['items'] ?? const [])
+        .where(
+          (i) =>
+              i['phase'] == 'consult' ||
+              (i['phase'] == 'intake' && fieldOf(i) == 'allergy'),
+        )
+        .toList();
+    final order = ['allergy', ...consultFields.map((f) => f.$1)];
+    int rank(Json i) {
+      final r = order.indexOf(fieldOf(i));
+      return r < 0 ? order.length : r;
+    }
+
+    final kept = items.where((i) => i['review_status'] != 'omitted').toList()
+      ..sort((a, b) => rank(a).compareTo(rank(b)));
+    final noFollowUp = !kept.any((i) => fieldOf(i) == 'follow_up');
     final edited = items.where((i) => i['review_status'] == 'edited').length;
     final omitted = items
         .where((i) => i['review_status'] == 'omitted')
@@ -84,7 +123,7 @@ class _SignScreenState extends State<SignScreen> {
     final signed = enc['status'] == 'signed';
 
     return Scaffold(
-      appBar: AppBar(title: Text(signed ? 'Approved' : 'Sign visit note')),
+      appBar: AppBar(title: Text(signed ? 'Approved' : 'Complete visit')),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
@@ -129,7 +168,7 @@ class _SignScreenState extends State<SignScreen> {
                         ),
                       ),
                       Text(
-                        'DOB ${fmtDate(patient['dob'])} · MRN ${patient['mrn'] ?? '—'}',
+                        patientFacts(Json.from(patient)),
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.9),
                         ),
@@ -149,7 +188,7 @@ class _SignScreenState extends State<SignScreen> {
           SectionHeader(
             'Final note · ${kept.length} items',
             trailing: Text(
-              '$edited edited · ${omitted.length} omitted',
+              '$edited edited · ${omitted.length} disagreed',
               style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
             ),
           ),
@@ -158,20 +197,43 @@ class _SignScreenState extends State<SignScreen> {
             child: Column(
               children: [
                 for (final (n, i) in kept.indexed) ...[
-                  if (n > 0)
+                  if (n > 0 && fieldOf(kept[n - 1]) != fieldOf(i))
                     Divider(
                       height: 1,
                       indent: 16,
                       endIndent: 16,
                       color: Colors.grey.shade200,
                     ),
-                  _NoteRow(item: i),
+                  _NoteRow(
+                    item: i,
+                    showHeader: n == 0 || fieldOf(kept[n - 1]) != fieldOf(i),
+                  ),
+                ],
+                if (noFollowUp && !signed) ...[
+                  Divider(height: 1, color: Colors.grey.shade200),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.event_repeat_rounded,
+                      color: amber,
+                    ),
+                    title: const Text(
+                      'No follow-up date was said',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'Add one if the patient should return',
+                    ),
+                    trailing: TextButton(
+                      onPressed: () => _addFollowUp(enc),
+                      child: const Text('Add date'),
+                    ),
+                  ),
                 ],
               ],
             ),
           ),
           if (omitted.isNotEmpty) ...[
-            const SectionHeader('Omitted'),
+            const SectionHeader('Disagreed — left out'),
             for (final i in omitted)
               ListTile(
                 dense: true,
@@ -228,7 +290,7 @@ class _SignScreenState extends State<SignScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: PrimaryButton(
-                label: 'Sign & approve',
+                label: 'Complete & sign visit',
                 icon: Icons.draw_rounded,
                 busy: _busy,
                 onPressed: pendingFlagged > 0 ? null : _approve,
@@ -264,24 +326,22 @@ class _SignScreenState extends State<SignScreen> {
 
 class _NoteRow extends StatelessWidget {
   final Json item;
-  const _NoteRow({required this.item});
+  final bool showHeader;
+  const _NoteRow({required this.item, this.showHeader = true});
 
   @override
   Widget build(BuildContext context) {
     final i = item;
     final d = Json.from(i['details'] ?? {});
     final status = i['review_status'] as String? ?? 'pending';
-    final cat = i['category'] as String?;
+    final cat = fieldOf(i);
     final isRelative = i['subject'] == 'relative';
-    final (catLabel, catIcon) = switch (cat) {
-      'allergy' => ('Allergy', Icons.warning_amber_rounded),
-      'treatment_given' => ('Treatment given', Icons.healing_rounded),
-      'test' => ('Test requested', Icons.biotech_rounded),
-      'follow_up' => ('Follow-up', Icons.event_rounded),
-      'symptom' => ('Symptom', Icons.sick_rounded),
-      'assessment' => ('Assessment', Icons.psychology_rounded),
-      _ => ('Summary', Icons.notes_rounded),
-    };
+    final def = [
+      ...intakeFields,
+      ...consultFields,
+    ].where((f) => f.$1 == cat).firstOrNull;
+    final catLabel = def?.$2 ?? 'Note';
+    final catIcon = def?.$3 ?? Icons.notes_rounded;
     final allergyStatus = d['allergy_status'] as String?;
     final allergyColor = switch (allergyStatus) {
       'present' => Colors.red.shade700,
@@ -289,26 +349,30 @@ class _NoteRow extends StatelessWidget {
       _ => Colors.blueGrey,
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: EdgeInsets.fromLTRB(16, showHeader ? 12 : 2, 16, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(catIcon, size: 20, color: teal),
+          showHeader
+              ? Icon(catIcon, size: 20, color: teal)
+              : const SizedBox(width: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  catLabel.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    letterSpacing: 1,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.grey.shade600,
+                if (showHeader) ...[
+                  Text(
+                    catLabel.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      letterSpacing: 1,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.grey.shade600,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
+                  const SizedBox(height: 2),
+                ],
                 Text(
                   (i['edited_text'] ?? i['text'] ?? '') as String,
                   style: const TextStyle(
@@ -348,6 +412,10 @@ class _NoteRow extends StatelessWidget {
                       ),
                     if (cat == 'test')
                       const Pill('No charge', color: Colors.blueGrey),
+                    if (cat == 'medication')
+                      for (final k in ['dose', 'frequency', 'duration'])
+                        if (d[k] != null && '${d[k]}'.isNotEmpty)
+                          Pill('${d[k]}', color: const Color(0xFF2563EB)),
                     switch (status) {
                       'edited' => const Pill(
                         'Edited',
@@ -355,11 +423,11 @@ class _NoteRow extends StatelessWidget {
                         icon: Icons.edit_rounded,
                       ),
                       'pending' => const Pill(
-                        'Accepted on sign',
+                        'Agreed on sign',
                         color: Colors.blueGrey,
                       ),
                       _ => Pill(
-                        'Accepted',
+                        'Agreed',
                         color: Colors.green.shade700,
                         icon: Icons.check_rounded,
                       ),

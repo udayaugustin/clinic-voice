@@ -1,16 +1,21 @@
 # Clinic Voice — the visit note that writes itself
 
-A voice-first assistant for one outpatient visit in an Indian clinic. With everyone's consent it records the consultation turn by turn in **Tamil or English**, translates it, and drafts a source-linked note. The doctor reviews flagged items once and signs. Signing creates the patient record, a follow-up task and a draft bill, so the front desk never re-keys a paper note.
+A voice-first assistant for an outpatient visit in an Indian clinic, in **Tamil or English**. The visit is spoken, not typed, in two stages:
+
+1. **Front desk intake.** The attendant asks the patient's name, age, phone, allergies, current medicines and reason for visit. The conversation is recorded continuously, a live transcript appears every ~10 seconds, and on **Stop** the **intake form fills itself**. The attendant checks it and sends the patient to the doctor.
+2. **Doctor consultation.** The doctor sees the intake summary (allergies, reason, vitals) and taps **Start**. On **Stop** the **consultation note fills itself**: chief complaint, symptoms and history, examination, diagnosis, treatment given today, medicines (dose, frequency, duration), tests, the patient's other concerns and the follow-up date. The doctor marks each field **Agree / Edit / Disagree** and signs.
+
+Signing creates the patient record, a follow-up task and a draft bill, so nobody re-keys a paper note.
 
 Built for the *voice-first prototype for India* hackathon — theme: **Healthcare access**.
 
 ## What it does
 
-| Role | Screen | What happens |
+| Role | Screens | What happens |
 |---|---|---|
-| Clinic assistant | **Visit capture** | Find the patient and confirm two identifiers, record consent, tap who is speaking (Doctor / Patient / Relative) and record each turn. Every turn shows the original wording beside its English translation. |
-| Doctor | **Review & sign** | The draft is grouped into Summary, Allergies, Treatment, Tests and Follow-up, with flagged items first. Each row has Accept / Edit / Omit / View source. Signing is blocked until every flagged item has a decision. |
-| Front desk | **Staff queue** | Book the follow-up slot (a taken slot shows alternatives). Confirm the bill against the clinic fee list, issue an unpaid demo invoice, and retry any failed action. |
+| Front desk (attendant) | **New / Existing patient → Consent → Live intake → Intake form** | Existing patients are confirmed with two identifiers. Speakers (Attendant, Patient, Relative) are detected automatically, and each line shows the Tamil original beside its English translation. New patients get a record when the form is saved. |
+| Doctor | **Waiting list → Start consultation → Live transcript → Consultation note → Sign** | Flagged fields come first. Every field links to the exact words it came from. *Agree to all remaining* plus Sign keeps review to a minute. |
+| Billing & appointments | **Staff queue** | Book the follow-up slot (a taken slot offers the next free times). Confirm the bill against the clinic fee list, issue an unpaid demo invoice, and retry any failed action. |
 
 ### Safety rules enforced
 - **Attribution:** a relative's allergy stays with the relative, never the patient.
@@ -25,13 +30,22 @@ Built for the *voice-first prototype for India* hackathon — theme: **Healthcar
 ## Architecture
 
 ```
-Flutter app (iPhone + web)  ──►  Node/Express API  ──►  Postgres
-  Assistant · Doctor · Staff        │
-                                    ├─ Speech-to-text: Sarvam saaras:v4 (Tamil/Tanglish)
-                                    │                  or Gemini 4 Hydrogen via OpenRouter
+Flutter app (iPhone + web)  ──10 s audio chunks──►  Node/Express API  ──►  Postgres
+  Front desk · Doctor · Staff                           │
+                                                        ├─ Speech-to-text + speaker detection:
+                                                        │    Gemini 3.1 Flash-Lite via OpenRouter (or Sarvam saaras:v4)
                                     └─ Extraction:     Claude Sonnet 5.5 (structured output)
                                                        or the built-in rules engine (no key)
 ```
+
+## Low-latency capture and the checking agent
+- **Streaming, not uploads.** The app streams raw 16 kHz audio over a WebSocket (`/live`). The server detects **natural pauses** (voice activity detection) and transcribes each utterance as soon as the speaker stops, several in parallel. Text appears about **3–5 s after each pause**, and words are never cut mid-sentence. If the socket can't connect, the app falls back to 10-second chunk uploads automatically.
+- **Live draft.** While people talk, a fast model (Claude Haiku) keeps re-filling the form in the background, so the doctor watches the note take shape.
+- **Agent on Stop.** The final form is built in three steps:
+  1. **Draft:** Claude Sonnet fills the form, citing a source turn for every item.
+  2. **Verify:** a second Claude pass checks each item against the transcript (attribution, negation, numbers, right field). It can remove an unsupported order but never invent one; anything doubtful is flagged for the human.
+  3. **Rules:** source turns must exist, dates are computed from the local visit date, and charges come only from completed services on the clinic fee list.
+- `node test/live-stream.js` streams a sample recording in real time and prints the per-utterance latency.
 
 ## Run it — no keys needed
 
@@ -68,17 +82,16 @@ OPENROUTER_API_KEY=...           # fallback speech-to-text (Gemini)
 ```
 
 ## Demo script (3 minutes)
-Fictional visit on **1 December**:
-1. A relative says: *"I get a rash with penicillin."*
-2. The patient says in Tamil: *"ரெண்டு வாரமா ரொம்ப சோர்வா இருக்கு"* ("very tired for two weeks"), then *"எனக்கு ஏதாவது அலர்ஜி இருக்கான்னு தெரியல"* ("I don't know if I have any allergies").
-3. The doctor says: *"We changed the dressing today. Please get a blood count and come back in two weeks."*
+This is a fictional visit on **1 December**. See `docs/demo-video-script.md` for the shot list. The **Demo script** button loads the same lines instantly.
 
-**Expected result:** the penicillin allergy is attributed to the relative and flagged, and the patient's allergy status is *unknown* and flagged. Treatment shows one dressing change, tests show a CBC with no charge, and follow-up is set for **15 Dec**. Staff book a slot (10:00 is taken, so alternatives appear), confirm the ₹350 dressing charge and issue the **unpaid** demo invoice.
+- **Intake:** the attendant asks in Tamil for name, age, phone and allergies. The patient (Lakshmi Sundaram, 68) *doesn't know* her allergies. Her daughter says *"I get a rash with penicillin"*, which stays the **relative's** allergy and is flagged. She takes amlodipine 5 mg. She has been tired for two weeks and has a leg wound. BP is 130/85.
+- **Consultation:** the wound is clean and she looks pale (possible anaemia). The **dressing is changed today**. Ferrous sulphate 200 mg is prescribed twice a day after food for 30 days. A **blood count** is ordered, with follow-up **in two weeks (15 Dec)**. She worries about diabetes; that is recorded as a *concern*, not turned into a test order.
+- **After signing:** staff see one ₹350 dressing charge and no charge for the test or medicine. They book 15 Dec (10:00 is taken, so alternatives appear) and issue the **unpaid** invoice.
 
 ## Tests and evaluation
 ```bash
 cd server
-npm test              # end-to-end acceptance: demo visit, sign-before-approval check,
+npm test              # end-to-end: intake -> consult -> sign -> queues; sign blocked while flagged;
                       # sign twice + simulated billing failure + retry -> exactly one of each
 node test/eval.js     # clinical fidelity: 5 scripted visits vs answer key (fixtures/visits.json)
 ```

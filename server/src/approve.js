@@ -32,7 +32,7 @@ export async function approveEncounter(encounterId, user, { simulateBillingFailu
     const content = {
       manual_note: enc.manual_note,
       items: items.map((i) => ({
-        item_id: i.id, category: i.category, subject: i.subject, subject_label: i.subject_label,
+        item_id: i.id, phase: i.phase, field: i.category, subject: i.subject, subject_label: i.subject_label,
         text: itemText(i), details: i.details, source_turn_id: i.source_turn_id, clinician_added: i.clinician_added,
       })),
     };

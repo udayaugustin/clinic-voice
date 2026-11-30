@@ -67,7 +67,7 @@ async function icon(Comp, color, size = 256) {
     s.addText("VOICE-FIRST HEALTHCARE · INDIA", { x: 0.6, y: 1.0, w: 5.4, h: 0.3, fontFace: BODY, fontSize: 11, bold: true, color: C.amber, charSpacing: 3, margin: 0 });
     s.addText("Clinic Voice", { x: 0.6, y: 1.4, w: 5.4, h: 1.0, fontFace: HEAD, fontSize: 54, bold: true, color: C.white, margin: 0 });
     s.addText("The visit note that writes itself.", { x: 0.6, y: 2.45, w: 5.4, h: 0.5, fontFace: HEAD, fontSize: 22, italic: true, color: "F8D48A", margin: 0 });
-    s.addText("Record the consultation in Tamil or English. The doctor reviews one source-linked draft and signs. Follow-up and billing tasks reach the front desk automatically.",
+    s.addText("Record the front-desk intake and the consultation in Tamil or English. Claude fills the forms; the doctor reviews and signs. Follow-up and billing reach the front desk automatically.",
       { x: 0.6, y: 3.15, w: 5.1, h: 1.0, fontFace: BODY, fontSize: 14, color: "D5ECE8", margin: 0, valign: "top" });
     s.addText("Team Clinic Voice   ·   Hackathon: build a working voice-first prototype for India — Healthcare access",
       { x: 0.6, y: 4.85, w: 8.8, h: 0.3, fontFace: BODY, fontSize: 10, color: "9FC9C3", margin: 0 });
@@ -108,14 +108,14 @@ async function icon(Comp, color, size = 256) {
     kicker(s, "Who it's for");
     title(s, "Three people, one shared record");
     const cols = [
-      [fa.FaUserMd, "Doctor", "Reviews once, signs once", [
-        "Sees flagged items first",
-        "Accept, edit, omit, view source",
-        "Adds corrections, then signs"]],
-      [fa.FaClipboardList, "Clinic assistant", "Runs capture", [
-        "Confirms patient (2 identifiers)",
-        "Records consent before the mic",
-        "Taps who speaks, turn by turn"]],
+      [fa.FaUserMd, "Doctor", "Records the consult, signs once", [
+        "Waiting list with vitals, allergies",
+        "Agree, edit, disagree, source",
+        "Flagged items first, then signs"]],
+      [fa.FaClipboardList, "Front desk", "Attendant records the intake", [
+        "New or existing (2 identifiers)",
+        "Consent, then records the talk",
+        "Checks form, sends to doctor"]],
       [fa.FaUsers, "Patient & family", "Just talk", [
         "Speak Tamil or English",
         "Words stay with the speaker",
@@ -134,8 +134,8 @@ async function icon(Comp, color, size = 256) {
     }
     s.addShape(S.RECTANGLE, { x: 0.6, y: 4.6, w: 8.8, h: 0.45, fill: { color: C.amberTint }, line: { color: C.amberTint } });
     s.addText([
-      { text: "Also in the app: Front desk view  ", options: { bold: true, color: C.amberDark } },
-      { text: "books follow-up slots, confirms fees, issues invoices. No copying from paper.", options: { color: C.ink } },
+      { text: "After signing: staff queue  ", options: { bold: true, color: C.amberDark } },
+      { text: "books follow-up slots, bills completed services only, issues invoices. No copying from paper.", options: { color: C.ink } },
     ], { x: 0.8, y: 4.6, w: 8.5, h: 0.45, fontFace: BODY, fontSize: 11, valign: "middle", margin: 0 });
     footer(s, 3);
   }
@@ -145,32 +145,45 @@ async function icon(Comp, color, size = 256) {
     const s = pres.addSlide();
     s.background = { color: C.bg };
     kicker(s, "Voice-first flow");
-    title(s, "Five steps from talk to tasks");
-    const steps = [
-      [fa.FaMicrophone, "Capture", "Tap the speaker, record each turn. Pause, resume, stop."],
-      [fa.FaLanguage, "Translate", "Tamil / Tanglish → English, shown beside the original."],
-      [fa.FaListUl, "Extract", "Draft items: symptoms, allergies, treatment, tests, follow-up."],
-      [fa.FaUserCheck, "Doctor review", "Flagged first. Accept, edit or omit. Then sign."],
-      [fa.FaTasks, "Approved tasks", "Signed note, follow-up task, draft invoice."],
+    title(s, "Two stages, one signed note");
+    const lanes = [
+      ["Stage 1 · Front desk intake", C.tealMid, [
+        [fa.FaUserPlus, "Patient + consent", "New or existing (2 IDs). Consent, then Start."],
+        [fa.FaMicrophone, "Record the talk", "Live transcript every ~10\u00A0seconds; speaker auto-detected."],
+        [fa.FaListUl, "Claude fills intake", "Name, age, phone, allergies, medicines, reason, vitals."],
+        [fa.FaPaperPlane, "Check & send", "Agree / Edit / Disagree. Save & send to doctor."],
+      ]],
+      ["Stage 2 · Doctor consultation", C.teal, [
+        [fa.FaClipboardList, "Waiting list", "Reason, allergies and vitals at a glance."],
+        [fa.FaMicrophone, "Record consult", "Start, live transcript, Stop."],
+        [fa.FaNotesMedical, "Claude fills note", "Complaint, exam, diagnosis, treatment, medicines, tests, follow-up."],
+        [fa.FaFileSignature, "Review & sign", "Flagged first. Agree to all remaining. Sign."],
+      ]],
     ];
-    const w = 1.55, gap = 0.26, y0 = 1.65;
-    for (let i = 0; i < steps.length; i++) {
-      const [ic, h, d] = steps[i];
-      const x = 0.6 + i * (w + gap);
-      const last = i === steps.length - 1;
-      await iconCircle(s, ic, x + (w - 0.85) / 2, y0, 0.85, last ? C.amber : C.teal);
-      s.addText(String(i + 1), { x: x + (w - 0.85) / 2 + 0.62, y: y0 - 0.06, w: 0.3, h: 0.3, fontFace: BODY, fontSize: 10, bold: true, color: C.white, align: "center", valign: "middle", margin: 0, fill: { color: C.tealDark }, shape: S.OVAL });
-      s.addText(h, { x, y: y0 + 1.0, w, h: 0.32, fontFace: HEAD, fontSize: 14, bold: true, color: C.ink, align: "center", margin: 0 });
-      s.addText(d, { x, y: y0 + 1.34, w, h: 0.9, fontFace: BODY, fontSize: 10.5, color: C.muted, align: "center", margin: 0, valign: "top" });
-      if (!last) {
-        s.addShape(S.LINE, { x: x + (w + 0.85) / 2 + 0.08, y: y0 + 0.425, w: w + gap - 0.85 - 0.16, h: 0, line: { color: C.tealMid, width: 2, endArrowType: "triangle" } });
+    const lh = 1.3;
+    for (let l = 0; l < lanes.length; l++) {
+      const [label, col, steps] = lanes[l];
+      const ly = 1.45 + l * (lh + 0.14);
+      s.addShape(S.RECTANGLE, { x: 0.6, y: ly, w: 8.8, h: lh, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: shadow() });
+      s.addShape(S.RECTANGLE, { x: 0.6, y: ly, w: 0.06, h: lh, fill: { color: col }, line: { color: col } });
+      s.addText(label.toUpperCase(), { x: 0.8, y: ly + 0.1, w: 6, h: 0.25, fontFace: BODY, fontSize: 10, bold: true, color: l ? C.teal : C.amberDark, charSpacing: 2, margin: 0 });
+      for (let i = 0; i < steps.length; i++) {
+        const [ic, h, d] = steps[i];
+        const x = 0.8 + i * 2.15;
+        const last = l === 1 && i === steps.length - 1;
+        await iconCircle(s, ic, x, ly + 0.48, 0.5, last ? C.amber : col);
+        s.addText(h, { x: x + 0.58, y: ly + 0.42, w: 1.38, h: 0.26, fontFace: BODY, fontSize: 11, bold: true, color: C.ink, margin: 0, valign: "top" });
+        s.addText(d, { x: x + 0.58, y: ly + 0.68, w: 1.38, h: 0.58, fontFace: BODY, fontSize: 8.5, color: C.muted, margin: 0, valign: "top" });
+        if (i < steps.length - 1) {
+          s.addShape(S.LINE, { x: x + 1.98, y: ly + 0.73, w: 0.13, h: 0, line: { color: C.tealMid, width: 1.5, endArrowType: "triangle" } });
+        }
       }
     }
-    s.addShape(S.RECTANGLE, { x: 0.6, y: 4.3, w: 8.8, h: 0.6, fill: { color: C.tealTint }, line: { color: C.tealTint } });
+    s.addShape(S.RECTANGLE, { x: 0.6, y: 4.38, w: 8.8, h: 0.6, fill: { color: C.tealTint }, line: { color: C.tealTint } });
     s.addText([
-      { text: "Guardrail: ", options: { bold: true, color: C.teal } },
-      { text: "nothing reaches the patient record, follow-up queue or billing queue until the doctor signs.", options: { color: C.ink } },
-    ], { x: 0.8, y: 4.3, w: 8.4, h: 0.6, fontFace: BODY, fontSize: 12, valign: "middle", margin: 0 });
+      { text: "After signing: ", options: { bold: true, color: C.teal } },
+      { text: "follow-up booking and billing reach the staff queue. Nothing reaches the record or the queues until the doctor signs.", options: { color: C.ink } },
+    ], { x: 0.8, y: 4.38, w: 8.4, h: 0.6, fontFace: BODY, fontSize: 11, valign: "middle", margin: 0 });
     footer(s, 4);
   }
 
@@ -209,43 +222,46 @@ async function icon(Comp, color, size = 256) {
     title(s, "A fictional visit on 1 December");
     s.addText("WHAT IS SAID", { x: 0.6, y: 1.45, w: 4, h: 0.25, fontFace: BODY, fontSize: 10, bold: true, color: C.muted, charSpacing: 2, margin: 0 });
     const bubbles = [
-      ["Relative", "I get a rash with penicillin.", null],
-      ["Patient · Tamil", "ரெண்டு வாரமா ரொம்ப சோர்வா இருக்கு", "I've been feeling very tired for two weeks."],
-      ["Patient · Tamil", "எனக்கு ஏதாவது அலர்ஜி இருக்கான்னு தெரியல", "I don't know if I have any allergies."],
-      ["Doctor", "We changed the dressing today. Please get a blood count and come back in two weeks.", null],
+      ["Intake · Patient, 68 · Tamil", "எனக்கு தெரியல.", "Asked about allergies: \"I don't know.\""],
+      ["Intake · Daughter", "I get a rash with penicillin.", null],
+      ["Consult · Doctor", "You look pale, may be anaemia. Dressing changed today. Get a blood count, come back in two weeks.", null],
+      ["Consult · Patient · Tamil", "சுகர் இருக்குமோன்னு பயமா இருக்கு டாக்டர்.", "\"I'm afraid I might have diabetes, doctor.\""],
     ];
     let y = 1.78;
     for (const [who, text, tr] of bubbles) {
-      const bh = tr ? 0.78 : (text.length > 40 ? 0.78 : 0.58);
-      s.addShape(S.ROUNDED_RECTANGLE, { x: 0.6, y, w: 4.3, h: bh, rectRadius: 0.08, fill: { color: C.white }, line: { color: C.line, width: 0.75 } });
+      const bh = tr ? 0.74 : (text.length > 40 ? 0.74 : 0.5);
+      s.addShape(S.ROUNDED_RECTANGLE, { x: 0.6, y, w: 4.2, h: bh, rectRadius: 0.08, fill: { color: C.white }, line: { color: C.line, width: 0.75 } });
       const runs = [
-        { text: who, options: { bold: true, color: C.teal, fontSize: 9.5, breakLine: true } },
-        { text: tr ? text : `"${text}"`, options: { color: C.ink, fontSize: 11, fontFace: tr ? TAMIL : BODY, breakLine: !!tr } },
+        { text: who, options: { bold: true, color: who.startsWith("Intake") ? C.amberDark : C.teal, fontSize: 9, breakLine: true } },
+        { text: tr ? text : `"${text}"`, options: { color: C.ink, fontSize: 10.5, fontFace: tr ? TAMIL : BODY, breakLine: !!tr } },
       ];
-      if (tr) runs.push({ text: tr, options: { color: C.muted, italic: true, fontSize: 9.5 } });
-      s.addText(runs, { x: 0.75, y, w: 4.05, h: bh, fontFace: BODY, valign: "middle", margin: 0 });
+      if (tr) runs.push({ text: tr, options: { color: C.muted, italic: true, fontSize: 9 } });
+      s.addText(runs, { x: 0.75, y, w: 3.95, h: bh, fontFace: BODY, valign: "middle", margin: 0 });
       y += bh + 0.1;
     }
-    s.addShape(S.LINE, { x: 5.0, y: 3.1, w: 0.3, h: 0, line: { color: C.amber, width: 2.5, endArrowType: "triangle" } });
-    s.addText("WHAT COMES OUT", { x: 5.45, y: 1.45, w: 4, h: 0.25, fontFace: BODY, fontSize: 10, bold: true, color: C.muted, charSpacing: 2, margin: 0 });
-    s.addShape(S.RECTANGLE, { x: 5.45, y: 1.78, w: 3.95, h: 3.22, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: shadow() });
+    s.addShape(S.LINE, { x: 4.88, y: 3.1, w: 0.25, h: 0, line: { color: C.amber, width: 2.5, endArrowType: "triangle" } });
+    s.addText("WHAT COMES OUT", { x: 5.2, y: 1.45, w: 4, h: 0.25, fontFace: BODY, fontSize: 10, bold: true, color: C.muted, charSpacing: 2, margin: 0 });
+    s.addShape(S.RECTANGLE, { x: 5.2, y: 1.78, w: 4.2, h: 3.3, fill: { color: C.white }, line: { color: C.line, width: 0.75 }, shadow: shadow() });
     const outs = [
-      ["Relative's allergy", "penicillin → rash (not the patient)"],
-      ["Patient allergy", "unknown — flagged, doctor confirms"],
-      ["Symptom", "fatigue for two weeks"],
-      ["Treatment given", "dressing change"],
-      ["Test in plan", "blood count (CBC) — no charge"],
-      ["Follow-up task", "15 Dec (two weeks from 1 Dec)"],
-      ["Billing", "1 × dressing ₹350 → unpaid demo invoice"],
+      ["Intake", "Lakshmi Sundaram, 68 · amlodipine 5 mg · BP 130/85"],
+      ["Allergy", "patient unknown; penicillin rash is daughter's (flagged)"],
+      ["Diagnosis", "possible anaemia; wound clean"],
+      ["Treatment today", "dressing change"],
+      ["Medicine", "ferrous sulphate 200 mg twice daily × 30 days"],
+      ["Test ordered", "blood count, no charge"],
+      ["Concern", "worried about diabetes; no test created"],
+      ["Follow-up", "two weeks → 15 Dec, slot booked"],
+      ["Billing", "dressing ₹350 → unpaid demo invoice"],
     ];
-    let oy = 1.9;
+    let oy = 1.86;
     for (const [k, v] of outs) {
-      s.addImage({ data: await icon(fa.FaCheckCircle, k === "Billing" ? C.amber : C.teal), x: 5.62, y: oy + 0.07, w: 0.2, h: 0.2 });
+      const ic = k === "Billing" || k === "Follow-up" ? C.amber : k === "Intake" || k === "Allergy" ? C.tealMid : C.teal;
+      s.addImage({ data: await icon(fa.FaCheckCircle, ic), x: 5.33, y: oy + 0.08, w: 0.17, h: 0.17 });
       s.addText([
         { text: k + "  ", options: { bold: true, color: C.ink } },
         { text: v, options: { color: C.muted } },
-      ], { x: 5.92, y: oy, w: 3.4, h: 0.34, fontFace: BODY, fontSize: 10.5, valign: "middle", margin: 0 });
-      oy += 0.43;
+      ], { x: 5.6, y: oy, w: 3.72, h: 0.34, fontFace: BODY, fontSize: 9, valign: "middle", margin: 0 });
+      oy += 0.355;
     }
     footer(s, 6);
   }
@@ -263,13 +279,13 @@ async function icon(Comp, color, size = 256) {
       s.addText(d, { x: x + 0.18, y: y + 0.7, w: w - 0.32, h: h - 0.78, fontFace: BODY, fontSize: 10, color: dc, margin: 0, valign: "top" });
     };
     // main row
-    await box(0.6, 1.55, 2.6, 1.55, fa.FaMobileAlt, "Flutter app", "iPhone + web. Three role views: clinic assistant, doctor, front desk.");
-    await box(3.7, 1.55, 2.6, 1.55, fa.FaServer, "Node + Express API", "Server-side role checks. Approval is idempotent with stable action IDs.", C.teal, C.white, "D5ECE8", C.teal);
-    await box(6.8, 1.55, 2.6, 1.55, fa.FaDatabase, "Postgres", "Patient → Encounter → Turn → Draft item → Action.");
+    await box(0.6, 1.55, 2.6, 1.55, fa.FaMobileAlt, "Flutter app", "iPhone + web. Front desk intake, doctor consult, staff queue. Live transcript as you talk.");
+    await box(3.7, 1.55, 2.6, 1.55, fa.FaServer, "Node + Express API", "Takes 10-second audio chunks. Role checks; approval is idempotent.", C.teal, C.white, "D5ECE8", C.teal);
+    await box(6.8, 1.55, 2.6, 1.55, fa.FaDatabase, "Postgres", "Patient → Encounter (intake, consult) → Turn → Form item → Action.");
     for (const x of [3.22, 6.32]) s.addShape(S.LINE, { x, y: 2.32, w: 0.46, h: 0, line: { color: C.tealMid, width: 2, endArrowType: "triangle", beginArrowType: "triangle" } });
     // providers
-    await box(0.6, 3.5, 4.3, 1.2, fa.FaWaveSquare, "Speech-to-text", "Sarvam AI saaras:v4 for Tamil / Tanglish. Fallback: Gemini via OpenRouter.");
-    await box(5.1, 3.5, 4.3, 1.2, fa.FaBrain, "Extraction: Claude Sonnet 5.5", "Strict rules for attribution, allergy states, given vs planned, tests and dates.");
+    await box(0.6, 3.5, 4.3, 1.2, fa.FaWaveSquare, "Chunked speech-to-text", "Gemini 4 Hydrogen via OpenRouter, one 10 s chunk at a time; speaker auto-detected. Sarvam also supported.");
+    await box(5.1, 3.5, 4.3, 1.2, fa.FaBrain, "Drafting: Claude Sonnet 5.5", "Structured outputs fill the intake form and consult note. Strict attribution, allergy and given-vs-planned rules.");
     s.addShape(S.LINE, { x: 5.0, y: 3.12, w: 0, h: 0.36, line: { color: C.tealMid, width: 2, endArrowType: "triangle" } });
     s.addShape(S.LINE, { x: 2.75, y: 3.3, w: 4.5, h: 0, line: { color: C.tealMid, width: 1.25, dashType: "dash" } });
     s.addShape(S.LINE, { x: 2.75, y: 3.3, w: 0, h: 0.18, line: { color: C.tealMid, width: 1.25, dashType: "dash" } });
@@ -277,7 +293,7 @@ async function icon(Comp, color, size = 256) {
     // demo badge
     s.addText([
       { text: "Demo mode  ", options: { bold: true, color: C.amberDark } },
-      { text: "No API keys? It still runs: rule-based extractor + the scripted visit.", options: { color: C.ink } },
+      { text: "No API keys? It still runs: rule-based drafting + the scripted two-stage visit.", options: { color: C.ink } },
     ], { x: 0.6, y: 4.84, w: 8.8, h: 0.22, fontFace: BODY, fontSize: 9.5, margin: 0, valign: "middle" });
     footer(s, 7);
   }
@@ -290,7 +306,7 @@ async function icon(Comp, color, size = 256) {
     title(s, "Dependencies, risks, mitigations");
     const hdr = (t) => ({ text: t, options: { bold: true, color: C.white, fill: { color: C.teal }, fontSize: 10.5 } });
     const rows = [
-      ["Tamil speech accuracy (Sarvam)", "Misheard names, doses; code-mixed Tanglish", "Original shown beside translation; unclear quantities flagged; Gemini fallback"],
+      ["Tamil speech accuracy (Gemini / Sarvam)", "Misheard names, doses; code-mixed Tanglish", "Original shown beside translation; unclear quantities flagged; Sarvam as alternative"],
       ["LLM extraction (Claude)", "Invented orders, wrong-person allergies", "Strict rules, every item source-linked, doctor must sign; answer-key tests"],
       ["Clinic & participant consent", "Someone declines recording", "Consent per participant before the mic opens; manual-note path"],
       ["Data handling — DPDP Act 2023", "Sensitive health data, third-party processing", "Role + clinic access, encryption, no audio/transcripts in logs; agree retention and provider terms before pilot"],
@@ -328,7 +344,7 @@ async function icon(Comp, color, size = 256) {
     s.addShape(S.RECTANGLE, { x: 0.6, y: 4.3, w: 8.8, h: 0.65, fill: { color: C.tealTint }, line: { color: C.tealTint } });
     s.addText([
       { text: "Also tested: ", options: { bold: true, color: C.teal } },
-      { text: "stop before signing → no new records. Sign twice + one failed billing write → after retry, exactly one note, one task, one invoice. A first-time assistant completes capture and checkout without coaching.", options: { color: C.ink } },
+      { text: "stop before signing → no new records. Sign twice + one failed billing write → after retry, exactly one note, one task, one invoice. A first-time attendant completes intake and checkout without coaching.", options: { color: C.ink } },
     ], { x: 0.8, y: 4.3, w: 8.4, h: 0.65, fontFace: BODY, fontSize: 10.5, valign: "middle", margin: 0 });
     footer(s, 9);
   }

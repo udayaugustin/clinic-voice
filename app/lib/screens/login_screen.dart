@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../api.dart';
 import '../widgets.dart';
-import 'assistant/patient_search_screen.dart';
+import 'assistant/intake_screens.dart';
 import 'doctor/doctor_home_screen.dart';
 import 'staff/staff_queue_screen.dart';
 
@@ -50,11 +50,16 @@ class _LoginScreenState extends State<LoginScreen> {
     HapticFeedback.selectionClick();
     context.read<Api>().login(u);
     final Widget home = switch (u['role']) {
-      'assistant' => const PatientSearchScreen(),
+      'assistant' => const AttendantHomeScreen(),
       'doctor' => const DoctorHomeScreen(),
       _ => const StaffQueueScreen(),
     };
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => home));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => home,
+        settings: const RouteSettings(name: homeRoute),
+      ),
+    );
   }
 
   @override
@@ -260,19 +265,15 @@ class _RoleCard extends StatelessWidget {
     final (icon, desc, color) = switch (role) {
       'assistant' => (
         Icons.record_voice_over_rounded,
-        'Identify patient · capture the visit',
+        'Front desk · patient intake',
         tealLight,
       ),
       'doctor' => (
         Icons.medical_services_rounded,
-        'Review the draft · sign once',
+        'Consultation · review & sign',
         const Color(0xFF2563EB),
       ),
-      _ => (
-        Icons.receipt_long_rounded,
-        'Book follow-ups · issue invoices',
-        accent,
-      ),
+      _ => (Icons.receipt_long_rounded, 'Appointments & billing', accent),
     };
     return AppCard(
       onTap: onTap,

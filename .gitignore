@@ -14,3 +14,7 @@ _Users_*
 !pubspec.lock
 !Podfile.lock
 *.docx
+
+# local caches and render output
+node-compile-cache/
+demo-video/

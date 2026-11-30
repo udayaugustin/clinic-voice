@@ -4,12 +4,11 @@ import 'package:provider/provider.dart';
 
 import '../../api.dart';
 import '../../widgets.dart';
-import 'capture_screen.dart';
-import 'sent_screen.dart';
+import 'intake_screens.dart';
 
 class StartVisitScreen extends StatefulWidget {
-  final Json patient;
-  const StartVisitScreen({super.key, required this.patient});
+  final Json? patient;
+  const StartVisitScreen({super.key, this.patient});
   @override
   State<StartVisitScreen> createState() => _StartVisitScreenState();
 }
@@ -29,7 +28,7 @@ class _StartVisitScreenState extends State<StartVisitScreen> {
     HapticFeedback.mediumImpact();
     try {
       final enc = await context.read<Api>().createEncounter({
-        'patient_id': widget.patient['id'],
+        'patient_id': widget.patient?['id'],
         'doctor_id': 'u_doctor',
         'language': _language,
         'consent': {
@@ -41,8 +40,8 @@ class _StartVisitScreenState extends State<StartVisitScreen> {
       });
       if (!mounted) return;
       final next = manual
-          ? const SentScreen(manual: true)
-          : CaptureScreen(encounterId: enc['id']);
+          ? IntakeFormScreen(encounterId: enc['id'])
+          : intakeCapture(enc);
       Navigator.of(
         context,
       ).pushReplacement(MaterialPageRoute(builder: (_) => next));
@@ -87,7 +86,9 @@ class _StartVisitScreenState extends State<StartVisitScreen> {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: [
-                PatientHeader(widget.patient),
+                widget.patient != null
+                    ? PatientHeader(widget.patient!)
+                    : const NewPatientCard(),
                 const SectionHeader(
                   'Visit language',
                   icon: Icons.translate_rounded,
@@ -125,7 +126,7 @@ class _StartVisitScreenState extends State<StartVisitScreen> {
                         (v) => setState(() => _patient = v),
                       ),
                       _consent(
-                        'Dr. Meena Raman agrees',
+                        'Clinic staff agree',
                         Icons.medical_services_rounded,
                         _doctor,
                         (v) => setState(() => _doctor = v),

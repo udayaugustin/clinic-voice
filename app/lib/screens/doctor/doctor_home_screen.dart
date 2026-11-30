@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../api.dart';
 import '../../widgets.dart';
+import 'consult_screens.dart';
 import 'review_screen.dart';
 import 'sign_screen.dart';
 
@@ -13,9 +15,7 @@ class DoctorHomeScreen extends StatefulWidget {
 }
 
 class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
-  List<Json> _review = [];
-  List<Json> _signed = [];
-  bool _loading = true;
+  List<Json>? _all;
 
   @override
   void initState() {
@@ -24,143 +24,269 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
   }
 
   Future<void> _load() async {
-    final api = context.read<Api>();
     try {
-      final all = await api.encounters();
-      final r = all.where((e) => e['status'] == 'review').toList();
-      final s = all.where((e) => e['status'] == 'signed').toList();
-      if (mounted) {
-        setState(() {
-          _review = r;
-          _signed = s;
-        });
-      }
+      final all = await context.read<Api>().encounters();
+      if (mounted) setState(() => _all = all);
     } catch (e) {
       if (mounted) showError(context, e);
-    } finally {
-      if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _open(Json e) async {
+    HapticFeedback.selectionClick();
     final nav = Navigator.of(context);
-    if (e['status'] == 'signed') {
-      try {
+    switch (e['status']) {
+      case 'waiting' || 'consulting':
+        await nav.push(
+          MaterialPageRoute(
+            builder: (_) => ConsultStartScreen(encounterId: e['id']),
+          ),
+        );
+      case 'signed':
         final full = await context.read<Api>().encounter(e['id']);
         await nav.push(
           MaterialPageRoute(builder: (_) => SignScreen(encounter: full)),
         );
-      } catch (err) {
-        if (mounted) showError(context, err);
-      }
-    } else {
-      await nav.push(
-        MaterialPageRoute(builder: (_) => ReviewScreen(encounterId: e['id'])),
-      );
+      default:
+        await nav.push(
+          MaterialPageRoute(builder: (_) => ReviewScreen(encounterId: e['id'])),
+        );
     }
     _load();
   }
 
-  Widget _tile(Json e, {required bool signed}) {
+  @override
+  Widget build(BuildContext context) {
+    final api = context.watch<Api>();
+    final all = _all;
+    List<Json> by(Set<String> s) =>
+        (all ?? const <Json>[]).where((e) => s.contains(e['status'])).toList();
+    final waiting = by({'waiting', 'consulting'});
+    final review = by({'review'});
+    final signed = by({'signed'});
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My patients'),
+        actions: [ModeBadge(api)],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: all == null
+            ? const SkeletonList()
+            : ListView(
+                padding: const EdgeInsets.only(bottom: 32),
+                children: [
+                  SectionHeader(
+                    'Waiting',
+                    icon: Icons.chair_rounded,
+                    trailing: Pill(
+                      '${waiting.length}',
+                      color: const Color(0xFF2563EB),
+                    ),
+                  ),
+                  if (waiting.isEmpty) _empty('No one waiting right now'),
+                  for (final e in waiting) _waitingTile(e),
+                  SectionHeader(
+                    'To check & sign',
+                    icon: Icons.fact_check_rounded,
+                    trailing: Pill('${review.length}', color: amber),
+                  ),
+                  if (review.isEmpty) _empty('Nothing to sign'),
+                  for (final e in review) _reviewTile(e),
+                  SectionHeader(
+                    'Signed today',
+                    icon: Icons.verified_rounded,
+                    trailing: Pill(
+                      '${signed.length}',
+                      color: Colors.green.shade700,
+                    ),
+                  ),
+                  for (final e in signed) _signedTile(e),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _empty(String t) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+    child: Text(t, style: TextStyle(color: Colors.grey.shade500)),
+  );
+
+  Json _patient(Json e) =>
+      e['patient'] is Map ? Json.from(e['patient']) : <String, dynamic>{};
+
+  List<(String, Color)> _allergyChips(Json e) {
+    final a = e['allergy_summary'];
+    if (a is! List) return const [];
+    return [
+      for (final x in a)
+        if (x is Map)
+          (
+            switch (x['status']) {
+              'unknown' =>
+                'Allergies unknown${x['subject'] == 'relative' ? ' (relative)' : ''}',
+              'denied' => 'No known allergies',
+              _ => '${x['text'] ?? 'Allergy'}',
+            },
+            x['subject'] == 'relative'
+                ? const Color(0xFF7C3AED)
+                : switch (x['status']) {
+                    'present' => Colors.red.shade700,
+                    'denied' => Colors.green.shade700,
+                    _ => amber,
+                  },
+          )
+        else
+          ('$x', Colors.red.shade700),
+    ];
+  }
+
+  List<String> _vitalChips(Json e) {
+    final v = e['vitals'];
+    if (v is! Map) return const [];
+    return [
+      for (final k in ['bp', 'temperature', 'pulse', 'weight'])
+        if (v[k] != null && '${v[k]}'.isNotEmpty)
+          '${k == 'bp'
+              ? 'BP'
+              : k == 'temperature'
+              ? 'Temp'
+              : k[0].toUpperCase() + k.substring(1)} ${v[k]}',
+    ];
+  }
+
+  Widget _waitingTile(Json e) {
+    final p = _patient(e);
+    final allergies = _allergyChips(e);
+    final withDoctor = e['status'] == 'consulting';
+    return AppCard(
+      onTap: () => _open(e),
+      borderColor: withDoctor ? Colors.red.shade200 : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Initials((p['name'] ?? '?') as String),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      (p['name'] ?? 'Patient') as String,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                    Text(
+                      patientFacts(p),
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              withDoctor
+                  ? Pill('In progress', color: Colors.red.shade600)
+                  : const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+          if (e['reason'] != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              '${e['reason']}',
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (_vitalChips(e).isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final v in _vitalChips(e))
+                  Pill(v, color: const Color(0xFF2563EB)),
+              ],
+            ),
+          ],
+          if (allergies.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final (text, color) in allergies)
+                  Pill(text, color: color, icon: Icons.warning_amber_rounded),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _reviewTile(Json e) {
+    final p = _patient(e);
     final flagged = (e['flagged_count'] ?? 0) as int;
-    final patient = Json.from(e['patient'] ?? {});
     return AppCard(
       onTap: () => _open(e),
       child: Row(
         children: [
-          Initials(patient['name'] ?? ''),
+          Initials((p['name'] ?? '?') as String),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  patient['name'] ?? '',
+                  (p['name'] ?? 'Patient') as String,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     fontSize: 16,
                   ),
                 ),
-                const SizedBox(height: 2),
                 Text(
-                  'Visit ${fmtDate(e['visit_date'])} · ${e['item_count'] ?? 0} items',
+                  '${e['item_count'] ?? 0} items to check',
                   style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
                 ),
               ],
             ),
           ),
-          signed
-              ? Pill(
-                  'SIGNED',
-                  color: Colors.green.shade700,
-                  icon: Icons.verified_rounded,
-                )
-              : flagged > 0
-              ? Pill(
-                  '$flagged to resolve',
-                  color: amber,
-                  icon: Icons.flag_rounded,
-                )
-              : const Pill('READY', icon: Icons.check_rounded),
+          if (flagged > 0)
+            Pill('$flagged to decide', color: amber, icon: Icons.flag_rounded)
+          else
+            Pill('Ready to sign', color: Colors.green.shade700),
         ],
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final api = context.watch<Api>();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Visits to review'),
-        actions: [ModeBadge(api)],
-      ),
-      body: _loading
-          ? const SkeletonList()
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: _review.isEmpty && _signed.isEmpty
-                  ? const EmptyState(
-                      Icons.inbox,
-                      'No visits waiting for review',
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      children: [
-                        SectionHeader(
-                          'Awaiting signature',
-                          icon: Icons.pending_actions_rounded,
-                          trailing: Pill('${_review.length}', color: accent),
-                        ),
-                        if (_review.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: Text(
-                              'All caught up.',
-                              style: TextStyle(color: Colors.grey.shade600),
-                            ),
-                          ),
-                        for (final e in _review) _tile(e, signed: false),
-                        SectionHeader(
-                          'Signed',
-                          icon: Icons.verified_rounded,
-                          trailing: Pill(
-                            '${_signed.length}',
-                            color: Colors.green.shade700,
-                          ),
-                        ),
-                        if (_signed.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: Text(
-                              'No signed visits yet.',
-                              style: TextStyle(color: Colors.grey.shade600),
-                            ),
-                          ),
-                        for (final e in _signed) _tile(e, signed: true),
-                      ],
-                    ),
+  Widget _signedTile(Json e) {
+    final p = _patient(e);
+    return AppCard(
+      onTap: () => _open(e),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Initials((p['name'] ?? '?') as String, size: 36),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              (p['name'] ?? 'Patient') as String,
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
+          ),
+          Icon(Icons.verified_rounded, color: Colors.green.shade700),
+        ],
+      ),
     );
   }
 }

@@ -16,9 +16,12 @@ CREATE TABLE IF NOT EXISTS patients (
   id text PRIMARY KEY,
   clinic_id text NOT NULL REFERENCES clinics(id),
   name text NOT NULL,
-  dob date NOT NULL,
-  phone text NOT NULL,
-  mrn text NOT NULL UNIQUE
+  dob date,
+  age integer,
+  gender text,
+  phone text,
+  mrn text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS fee_list (
@@ -32,15 +35,15 @@ CREATE TABLE IF NOT EXISTS fee_list (
 CREATE TABLE IF NOT EXISTS encounters (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   clinic_id text NOT NULL REFERENCES clinics(id),
-  patient_id text NOT NULL REFERENCES patients(id),
+  patient_id text REFERENCES patients(id),
   doctor_id text NOT NULL REFERENCES users(id),
   assistant_id text NOT NULL REFERENCES users(id),
   visit_date date NOT NULL,
   language text NOT NULL,
   consent jsonb NOT NULL,
   manual_note text,
-  status text NOT NULL DEFAULT 'capturing'
-    CHECK (status IN ('capturing','extracting','review','signed')),
+  status text NOT NULL DEFAULT 'intake'
+    CHECK (status IN ('intake','intake_extracting','intake_review','waiting','consulting','extracting','review','signed')),
   signed_at timestamptz,
   signed_by text REFERENCES users(id),
   created_at timestamptz NOT NULL DEFAULT now()
@@ -49,8 +52,10 @@ CREATE TABLE IF NOT EXISTS encounters (
 CREATE TABLE IF NOT EXISTS turns (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   encounter_id uuid NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
+  phase text NOT NULL DEFAULT 'consult' CHECK (phase IN ('intake','consult')),
+  chunk integer,
   seq integer NOT NULL,
-  speaker_role text NOT NULL CHECK (speaker_role IN ('doctor','patient','relative','unknown')),
+  speaker_role text NOT NULL CHECK (speaker_role IN ('attendant','doctor','patient','relative','unknown')),
   original_text text,
   original_lang text,
   translation_en text,
@@ -58,15 +63,16 @@ CREATE TABLE IF NOT EXISTS turns (
   status text NOT NULL DEFAULT 'ok' CHECK (status IN ('ok','failed')),
   error text,
   audio_path text,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (encounter_id, seq)
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS draft_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   encounter_id uuid NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
+  phase text NOT NULL DEFAULT 'consult' CHECK (phase IN ('intake','consult')),
   category text NOT NULL CHECK (category IN
-    ('summary','symptom','assessment','allergy','treatment_given','test','follow_up')),
+    ('name','age','gender','phone','allergy','current_medication','reason','vitals',
+     'chief_complaint','history','examination','diagnosis','treatment_given','medication','advice','test','concern','follow_up')),
   subject text NOT NULL DEFAULT 'patient' CHECK (subject IN ('patient','relative')),
   subject_label text NOT NULL DEFAULT 'Patient',
   text text NOT NULL,
@@ -156,3 +162,6 @@ CREATE TABLE IF NOT EXISTS audit_log (
   encounter_id uuid,
   ref text
 );
+
+-- Medical record numbers for patients registered at the front desk.
+CREATE SEQUENCE IF NOT EXISTS mrn_seq START 1201;

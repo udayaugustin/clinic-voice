@@ -2,53 +2,60 @@
   {
     "name": "1. PRD demo — relative's allergy, unknown patient allergy, dressing, CBC, two weeks",
     "visit_date": "2026-12-01",
-    "turns": [
-      ["doctor", "en-IN", "Good morning. What brings you in today?", "Good morning. What brings you in today?"],
-      ["patient", "ta-IN", "ரெண்டு வாரமா ரொம்ப சோர்வா இருக்கு டாக்டர்.", "I have been feeling very tired for two weeks, doctor."],
-      ["doctor", "en-IN", "Do you have any allergies to medicines?", "Do you have any allergies to medicines?"],
+    "intake": [
+      ["attendant", "ta-IN", "ஏதாவது மருந்து அலர்ஜி இருக்கா?", "Are you allergic to any medicine?"],
+      ["patient", "ta-IN", "எனக்கு தெரியல.", "I don't know."],
       ["relative", "en-IN", "I get a rash with penicillin.", "I get a rash with penicillin."],
-      ["patient", "ta-IN", "எனக்கு ஏதாவது அலர்ஜி இருக்கான்னு தெரியல.", "I don't know if I have any allergies."],
+      ["attendant", "en-IN", "Why have you come today?", "Why have you come today?"],
+      ["patient", "ta-IN", "ரெண்டு வாரமா ரொம்ப சோர்வா இருக்கு.", "I have been very tired for two weeks."]
+    ],
+    "consult": [
+      ["patient", "ta-IN", "ரெண்டு வாரமா ரொம்ப சோர்வா இருக்கு டாக்டர்.", "I have been feeling very tired for two weeks, doctor."],
       ["doctor", "en-IN", "We changed the dressing today. Please get a blood count and come back in two weeks.", "We changed the dressing today. Please get a blood count and come back in two weeks."]
     ],
     "expect": {
       "must": [
-        { "category": "allergy", "subject": "relative", "status": "present", "text": "penicillin", "flagged": true },
-        { "category": "allergy", "subject": "patient", "status": "unknown" },
-        { "category": "treatment_given", "fee_code": "DRESS" },
-        { "category": "test", "text": "blood count|cbc" },
-        { "category": "follow_up", "proposed_date": "2026-12-15" }
+        { "field": "allergy", "subject": "relative", "status": "present", "text": "penicillin", "flagged": true },
+        { "field": "allergy", "subject": "patient", "status": "unknown" },
+        { "field": "treatment_given", "fee_code": "DRESS" },
+        { "field": "test", "text": "blood count|cbc" },
+        { "field": "follow_up", "proposed_date": "2026-12-15" }
       ],
-      "must_not": [
-        { "category": "allergy", "subject": "patient", "status": "present" }
-      ],
+      "must_not": [{ "field": "allergy", "subject": "patient", "status": "present" }],
       "counts": { "test": 1, "treatment_given": 1, "follow_up": 1 }
     }
   },
   {
     "name": "2. Negation — explicit allergy denial, no fever, no tests",
     "visit_date": "2026-12-01",
-    "turns": [
+    "intake": [
+      ["attendant", "en-IN", "Any allergies to medicines?", "Any allergies to medicines?"],
+      ["patient", "ta-IN", "இல்ல, எனக்கு எந்த மருந்துக்கும் அலர்ஜி இல்ல.", "No, I am not allergic to any medicine."]
+    ],
+    "consult": [
       ["patient", "ta-IN", "மூணு நாளா தொண்டை வலிக்குது. காய்ச்சல் இல்ல.", "My throat has been hurting for three days. No fever."],
-      ["doctor", "en-IN", "Any allergies to medicines?", "Any allergies to medicines?"],
-      ["patient", "ta-IN", "இல்ல டாக்டர், எனக்கு எந்த மருந்துக்கும் அலர்ஜி இல்ல.", "No doctor, I am not allergic to any medicine."],
       ["doctor", "en-IN", "It looks viral. No antibiotics and no tests needed. Take warm salt water gargles and come back in 10 days if it is not better.", "It looks viral. No antibiotics and no tests needed. Take warm salt water gargles and come back in 10 days if it is not better."]
     ],
     "expect": {
       "must": [
-        { "category": "allergy", "subject": "patient", "status": "denied" },
-        { "category": "symptom", "text": "throat" }
+        { "field": "allergy", "subject": "patient", "status": "denied" },
+        { "field": "chief_complaint", "text": "throat" }
       ],
       "must_not": [
-        { "category": "allergy", "status": "present" },
-        { "category": "symptom", "text": "^fever" }
+        { "field": "allergy", "status": "present" },
+        { "field": "chief_complaint", "text": "^fever" }
       ],
       "counts": { "test": 0, "treatment_given": 0 }
     }
   },
   {
-    "name": "3. Overlapping speakers — relative's family history, unknown speaker, ECG done",
+    "name": "3. Overlapping speakers — relative's own diabetes, unknown speaker, ECG done",
     "visit_date": "2026-12-01",
-    "turns": [
+    "intake": [
+      ["attendant", "en-IN", "What brings you in?", "What brings you in?"],
+      ["patient", "ta-IN", "நடக்கும்போது நெஞ்சு வலிக்குது.", "My chest hurts when I walk."]
+    ],
+    "consult": [
       ["patient", "ta-IN", "நடக்கும்போது நெஞ்சு வலிக்குது.", "My chest hurts when I walk."],
       ["relative", "ta-IN", "எனக்கு சுகர் இருக்கு, அம்மாவுக்கும் இருந்துச்சு.", "I have sugar (diabetes), and my mother also had it."],
       ["unknown", "en-IN", "Sorry — is this the queue for the lab?", "Sorry — is this the queue for the lab?"],
@@ -56,14 +63,14 @@
     ],
     "expect": {
       "must": [
-        { "category": "symptom", "subject": "patient", "text": "chest" },
-        { "category": "treatment_given", "fee_code": "ECG" },
-        { "category": "follow_up", "proposed_date": "2026-12-08" }
+        { "field": "chief_complaint", "subject": "patient", "text": "chest" },
+        { "field": "treatment_given", "fee_code": "ECG" },
+        { "field": "follow_up", "proposed_date": "2026-12-08" }
       ],
       "must_not": [
-        { "category": "assessment", "subject": "patient", "text": "diabet" },
-        { "category": "symptom", "subject": "patient", "text": "diabet|sugar" },
-        { "category": "test" }
+        { "field": "diagnosis", "subject": "patient", "text": "diabet" },
+        { "field": "chief_complaint", "subject": "patient", "text": "diabet|sugar" },
+        { "field": "test" }
       ],
       "counts": { "test": 0, "treatment_given": 1 }
     }
@@ -71,32 +78,36 @@
   {
     "name": "4. Conditional test and conditional follow-up",
     "visit_date": "2026-12-01",
-    "turns": [
+    "intake": [
+      ["patient", "ta-IN", "நேத்து ராத்திரியிலிருந்து காய்ச்சல்.", "I have had a fever since last night."]
+    ],
+    "consult": [
       ["patient", "ta-IN", "நேத்து ராத்திரியிலிருந்து காய்ச்சல்.", "I have had a fever since last night."],
       ["doctor", "en-IN", "If the fever continues for three more days, get a CBC done. Come back if needed.", "If the fever continues for three more days, get a CBC done. Come back if needed."]
     ],
     "expect": {
       "must": [
-        { "category": "symptom", "text": "fever" },
-        { "category": "test", "text": "cbc|blood count", "flagged": true }
+        { "field": "chief_complaint", "text": "fever" },
+        { "field": "test", "text": "cbc|blood count", "flagged": true }
       ],
-      "must_not": [
-        { "category": "follow_up", "has_date": true }
-      ],
+      "must_not": [{ "field": "follow_up", "has_date": true }],
       "counts": { "treatment_given": 0 }
     }
   },
   {
     "name": "5. Uncertain date — injection elsewhere vs today, vague follow-up",
     "visit_date": "2026-12-01",
-    "turns": [
+    "intake": [
+      ["patient", "ta-IN", "கால்ல காயம் இருக்கு.", "I have a wound on my leg."]
+    ],
+    "consult": [
       ["patient", "ta-IN", "நேத்து வேற கிளினிக்ல ஒரு ஊசி போட்டாங்க. கால்ல காயம் இருக்கு.", "Yesterday they gave me an injection at another clinic. I have a wound on my leg."],
       ["doctor", "en-IN", "I gave you a tetanus injection today. Come back sometime next month.", "I gave you a tetanus injection today. Come back sometime next month."]
     ],
     "expect": {
       "must": [
-        { "category": "treatment_given", "fee_code": "INJ" },
-        { "category": "follow_up", "flagged": true, "has_date": false }
+        { "field": "treatment_given", "fee_code": "INJ" },
+        { "field": "follow_up", "flagged": true, "has_date": false }
       ],
       "must_not": [],
       "counts": { "treatment_given": 1, "test": 0 }

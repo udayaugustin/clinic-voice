@@ -1,21 +1,19 @@
 # Demo video — 3 minutes, shot by shot
 
 **Before recording**
-- Run `cd server && npm run db:reset && npm start` for a clean visit list.
-- Open the app on the iPhone simulator (`flutter run -d "iPhone 17 Pro"`) or in Chrome at phone width.
-- Check that the login screen shows **LIVE · Speech · Drafting: Claude**.
-- Use two people for the voices: one speaks Tamil (patient), one speaks English (doctor and relative).
+- Run `cd server && npm run db:reset && npm start` for a clean clinic.
+- Run the app on the iPhone simulator (`cd app && flutter run -d "iPhone 17 Pro"`). The login screen should show **LIVE · Speech · Drafting: Claude**.
+- Have two people for the voices: one speaks Tamil (patient), one speaks English/Tamil (attendant, then doctor), plus a relative line.
+- If the room is noisy, use **Demo script** on the recording screen. It loads the same conversation instantly.
 
 | Time | Screen | Do | Say (voice-over) |
 |---|---|---|---|
-| 0:00–0:15 | Login | Show the hero screen | "In Indian clinics the visit ends, but the details stay on a paper note. Clinic Voice lets the clinic *speak* the visit, in Tamil or English. The doctor signs once, and the front desk gets the tasks." |
-| 0:15–0:35 | Assistant → patient search | Tap Priya and search "Lakshmi". Two patients appear. Pick Lakshmi Sundaram and tick **Name + DOB** | "There are two Lakshmis, so the assistant confirms two identifiers before anything is recorded." |
-| 0:35–0:50 | Consent | Choose Tamil + English and switch on Patient, Doctor and Family member consent. Tap **Enable microphone & start** | "The mic only turns on after everyone agrees. If anyone declines, there's a manual note instead." |
-| 0:50–1:35 | Record | Tap a speaker chip, then the mic, for each turn. **Relative:** "I get a rash with penicillin." **Patient (Tamil):** "ரெண்டு வாரமா ரொம்ப சோர்வா இருக்கு", then "எனக்கு ஏதாவது அலர்ஜி இருக்கான்னு தெரியல". **Doctor:** "We changed the dressing today. Please get a blood count and come back in two weeks." | "Every turn keeps who said it, the original Tamil, and the English translation side by side." *(If the room is noisy, use **Demo script** instead.)* |
-| 1:35–1:50 | Finish | Tap Stop, then **Finish** and let the drafting animation run | "Claude drafts the note under strict rules: every item cites its source, and nothing is invented." |
-| 1:50–2:25 | Doctor review | Switch to Dr. Meena and open the visit. Two flagged items sit at the top. Tap the **source** icon on the penicillin row to show the original turn. **Accept** both | "The penicillin allergy belongs to the *relative*, not the patient, so it's flagged. The patient's own allergy status is *unknown*, not 'no allergies'. The doctor must decide every flagged item before signing." |
-| 2:25–2:40 | Sign | Tap **Review & sign**. Switch on *simulate billing failure* and tap **Sign & approve**. Billing shows Failed, then tap **Retry** | "Approval is idempotent. Even if billing fails and we retry, or sign twice, there's exactly one note, one task and one invoice." |
-| 2:40–2:58 | Staff queue | Switch to Ravi. **Follow-ups:** "two weeks → 15 Dec"; tap 10:00 (taken, alternatives appear) and pick 10:20. **Billing:** one dressing change for ₹350 and no charge for the blood test. Confirm, then **Issue invoice** to get UNPAID | "Two weeks from 1 December becomes 15 December. Only the completed dressing is billed. The requested test creates no charge." |
-| 2:58–3:00 | End card | — | "Clinic Voice — the visit note that writes itself." |
-
-**Fallbacks:** if speech-to-text is slow on camera, use **Demo script**, which loads the same six turns instantly. Real-mic recording can be shown separately as one turn.
+| 0:00–0:12 | Login | Show the hero screen | "In Indian clinics the visit is spoken, but the record is written by hand, twice. Clinic Voice turns the conversation itself into the record, in Tamil or English." |
+| 0:12–0:25 | Front desk → New patient → Consent | Tap Priya, then **New patient**. Switch on all consents and tap **Start** | "A new patient arrives. The attendant just talks. Nothing is typed." |
+| 0:25–1:00 | Live intake | Speak: name, age, phone, *"any medicine allergy?"* "I don't know". Relative: "I get a rash with penicillin." Current medicine, reason, BP | "Every 10 seconds the live transcript updates, with who spoke, the Tamil original and the English translation." |
+| 1:00–1:20 | Intake form | Tap **Stop**. The form fills itself: name, age 68, phone, allergies, amlodipine, reason, vitals. Tap **Save & send to doctor** | "On Stop, the intake form fills itself. The penicillin allergy is the *daughter's*, so it's flagged, not put on the patient." |
+| 1:20–1:35 | Doctor → Waiting | Switch to Dr. Meena. The patient card shows the reason, the allergy chips and BP. Tap **Start consultation** | "The doctor sees the intake before saying a word." |
+| 1:35–2:05 | Live consult | Doctor speaks the exam, "we changed the dressing today", ferrous sulphate 200 mg twice a day for 30 days, blood count, back in two weeks. Patient: worried about sugar | "The doctor talks to the patient, not the keyboard." |
+| 2:05–2:35 | Consultation note | Tap **Stop**. Fields fill themselves: complaint, exam, diagnosis, treatment, medicine with dose, test, concern, follow-up on **15 Dec**. Tap a source icon, **Agree** the flags, **Agree to all remaining**, **Sign** | "Every field links to the exact words it came from. The diabetes worry is recorded as a concern, not invented into a test. One review, one signature." |
+| 2:35–2:55 | Staff queue | Switch to Ravi. Follow-up for 15 Dec: 10:00 is taken, so pick 10:20. Billing: one dressing charge of ₹350, then **Issue invoice** to get UNPAID | "Signing creates the follow-up and the bill. Only the completed dressing is charged; the test and the medicine aren't." |
+| 2:55–3:00 | End card | — | "Clinic Voice — the visit note that writes itself." |

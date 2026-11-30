@@ -3,16 +3,16 @@ INSERT INTO clinics (id, name) VALUES ('c_main', 'Arogya Family Clinic, Chennai'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO users (id, clinic_id, name, role) VALUES
-  ('u_assistant', 'c_main', 'Priya (Clinic assistant)', 'assistant'),
+  ('u_assistant', 'c_main', 'Priya (Front desk)', 'assistant'),
   ('u_doctor',    'c_main', 'Dr. Meena Raman',         'doctor'),
-  ('u_staff',     'c_main', 'Ravi (Front desk)',        'staff')
+  ('u_staff',     'c_main', 'Ravi (Billing & appointments)',        'staff')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO patients (id, clinic_id, name, dob, phone, mrn) VALUES
-  ('p_lakshmi', 'c_main', 'Lakshmi Sundaram', '1958-03-14', '98400 11223', 'AFC-1021'),
-  ('p_lakshmi2','c_main', 'Lakshmi Subramanian', '1991-07-02', '98410 55667', 'AFC-1188'),
-  ('p_arjun',   'c_main', 'Arjun Kumar',      '1984-11-30', '99620 33445', 'AFC-1102'),
-  ('p_fatima',  'c_main', 'Fatima Begum',     '1972-05-21', '94440 77889', 'AFC-1150')
+INSERT INTO patients (id, clinic_id, name, dob, age, gender, phone, mrn) VALUES
+  ('p_lakshmi', 'c_main', 'Lakshmi Sundaram', '1958-03-14', 68, 'Female', '98400 11223', 'AFC-1021'),
+  ('p_lakshmi2','c_main', 'Lakshmi Subramanian', '1991-07-02', 35, 'Female', '98410 55667', 'AFC-1188'),
+  ('p_arjun',   'c_main', 'Arjun Kumar',      '1984-11-30', 42, 'Male', '99620 33445', 'AFC-1102'),
+  ('p_fatima',  'c_main', 'Fatima Begum',     '1972-05-21', 54, 'Female', '94440 77889', 'AFC-1150')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO fee_list (code, clinic_id, name, amount, keywords) VALUES

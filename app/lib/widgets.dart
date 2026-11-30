@@ -28,6 +28,7 @@ final softShadow = [
 
 String speakerLabel(String? role) => switch (role) {
   'doctor' => 'Doctor',
+  'attendant' => 'Attendant',
   'patient' => 'Patient',
   'relative' => 'Relative',
   _ => 'Unknown',
@@ -35,6 +36,7 @@ String speakerLabel(String? role) => switch (role) {
 
 IconData speakerIcon(String? role) => switch (role) {
   'doctor' => Icons.medical_services_rounded,
+  'attendant' => Icons.support_agent_rounded,
   'patient' => Icons.person_rounded,
   'relative' => Icons.family_restroom_rounded,
   _ => Icons.help_outline_rounded,
@@ -42,6 +44,7 @@ IconData speakerIcon(String? role) => switch (role) {
 
 Color speakerColor(String? role) => switch (role) {
   'doctor' => const Color(0xFF2563EB),
+  'attendant' => const Color(0xFFE07A3F),
   'patient' => tealLight,
   'relative' => const Color(0xFF8B5CF6),
   _ => Colors.blueGrey,
@@ -472,6 +475,13 @@ class Initials extends StatelessWidget {
   }
 }
 
+String patientFacts(Json p) => [
+  if (p['age'] != null) '${p['age']} yrs',
+  if (p['gender'] != null && '${p['gender']}'.isNotEmpty) '${p['gender']}',
+  if (p['dob'] != null) 'DOB ${fmtDate(p['dob'])}',
+  if (p['mrn'] != null) 'MRN ${p['mrn']}',
+].join('  ·  ');
+
 class PatientHeader extends StatelessWidget {
   final Json patient;
   final String? visitDate;
@@ -499,10 +509,7 @@ class PatientHeader extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                [
-                  'DOB ${fmtDate(patient['dob'])}',
-                  'MRN ${patient['mrn'] ?? '—'}',
-                ].join('  ·  '),
+                patientFacts(patient),
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
               ),
               if (visitDate != null)
@@ -596,6 +603,8 @@ class SkeletonList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.only(top: 14),
+    // Used inside other scroll views, so it must size itself.
+    shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
     children: [
       for (var i = 0; i < count; i++)
@@ -621,11 +630,16 @@ class SkeletonList extends StatelessWidget {
   );
 }
 
-/// Identify → Consent → Record → Review
+/// Step indicator for the visit flow.
 class VisitStepper extends StatelessWidget {
   final int current;
-  const VisitStepper({super.key, required this.current});
-  static const _steps = ['Identify', 'Consent', 'Record', 'Review'];
+  final List<String> steps;
+  const VisitStepper({
+    super.key,
+    required this.current,
+    this.steps = const ['Identify', 'Consent', 'Record', 'Check form'],
+  });
+  List<String> get _steps => steps;
 
   @override
   Widget build(BuildContext context) => Container(

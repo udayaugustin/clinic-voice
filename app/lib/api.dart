@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 typedef Json = Map<String, dynamic>;
+
+/// True while the server is still verifying a freshly filled form.
+bool isFilling(Json enc) =>
+    enc['status'] == 'intake_extracting' || enc['status'] == 'extracting';
 
 class ApiException implements Exception {
   final int status;
@@ -91,23 +96,24 @@ class Api extends ChangeNotifier {
   Future<Json> encounter(String id) async =>
       (await get('/encounters/$id')) as Json;
 
-  Future<Json> uploadTurn(
+  Future<List<Json>> uploadChunk(
     String encounterId,
     Uint8List bytes,
     String filename,
-    String speakerRole,
+    int chunk,
     String language,
   ) async {
     final req =
-        http.MultipartRequest('POST', _u('/encounters/$encounterId/turns'))
+        http.MultipartRequest('POST', _u('/encounters/$encounterId/chunks'))
           ..headers['x-user-id'] = userId ?? ''
-          ..fields['speaker_role'] = speakerRole
+          ..fields['chunk'] = '$chunk'
           ..fields['language'] = language
           ..files.add(
             http.MultipartFile.fromBytes('audio', bytes, filename: filename),
           );
     final streamed = await req.send();
-    return _decode(await http.Response.fromStream(streamed)) as Json;
+    final body = _decode(await http.Response.fromStream(streamed)) as Json;
+    return List<Json>.from(body['turns'] ?? const []);
   }
 
   Future<Json> textTurn(String encounterId, Json body) async =>
@@ -116,8 +122,44 @@ class Api extends ChangeNotifier {
   Future<Json> demoScript(String encounterId) async =>
       (await post('/encounters/$encounterId/demo-script')) as Json;
 
-  Future<Json> finish(String encounterId) async =>
-      (await post('/encounters/$encounterId/finish')) as Json;
+  // Form filling calls a language model; give it time but never hang forever.
+  static const _fillTimeout = Duration(seconds: 150);
+
+  Future<Json> _fill(String id, String step, String readyStatus) async {
+    try {
+      return (await post('/encounters/$id/$step/finish').timeout(_fillTimeout))
+          as Json;
+    } on TimeoutException {
+      throw ApiException(
+        504,
+        'Filling the form is taking too long. Tap Finish to try again.',
+        {},
+      );
+    } on ApiException catch (e) {
+      // Already finishing or finished: open the form; it polls until verified.
+      if (e.status != 409) rethrow;
+      final enc = await encounter(id);
+      if (enc['status'] == readyStatus || isFilling(enc)) return enc;
+      throw ApiException(
+        409,
+        'Still filling the form — try again shortly.',
+        {},
+      );
+    }
+  }
+
+  Future<Json> intakeFinish(String encounterId) =>
+      _fill(encounterId, 'intake', 'intake_review');
+
+  Future<Json> intakeSave(String encounterId, [Json? overrides]) async =>
+      (await post('/encounters/$encounterId/intake/save', overrides ?? {}))
+          as Json;
+
+  Future<Json> consultStart(String encounterId) async =>
+      (await post('/encounters/$encounterId/consult/start')) as Json;
+
+  Future<Json> consultFinish(String encounterId) =>
+      _fill(encounterId, 'consult', 'review');
 
   Future<Uint8List> turnAudio(String turnId) async {
     final r = await http.get(

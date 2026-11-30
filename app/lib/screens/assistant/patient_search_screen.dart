@@ -72,7 +72,10 @@ class _PatientSearchScreenState extends State<PatientSearchScreen> {
     final api = context.watch<Api>();
     final results = _results;
     return Scaffold(
-      appBar: AppBar(title: const Text('New visit'), actions: [ModeBadge(api)]),
+      appBar: AppBar(
+        title: const Text('Existing patient'),
+        actions: [ModeBadge(api)],
+      ),
       body: Column(
         children: [
           const VisitStepper(current: 0),

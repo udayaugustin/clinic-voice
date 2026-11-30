@@ -5,9 +5,10 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL || 'postgres://localhost:5432/clinic_voice',
   sarvamKey: process.env.SARVAM_API_KEY || '',
   openrouterKey: process.env.OPENROUTER_API_KEY || '',
-  openrouterSttModel: process.env.OPENROUTER_STT_MODEL || 'google/gemini-4-hydrogen',
+  openrouterSttModel: process.env.OPENROUTER_STT_MODEL || 'google/gemini-3.1-flash-lite',
   anthropicKey: process.env.ANTHROPIC_API_KEY || '',
   claudeModel: process.env.CLAUDE_MODEL || 'claude-sonnet-5-5',
+  claudeFastModel: process.env.CLAUDE_FAST_MODEL || 'claude-haiku-5-5',
   timezone: 'Asia/Kolkata',
 };
 
