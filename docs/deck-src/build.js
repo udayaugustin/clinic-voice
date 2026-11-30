@@ -149,15 +149,15 @@ async function icon(Comp, color, size = 256) {
     const lanes = [
       ["Stage 1 · Front desk intake", C.tealMid, [
         [fa.FaUserPlus, "Patient + consent", "New or existing (2 IDs). Consent, then Start."],
-        [fa.FaMicrophone, "Record the talk", "Live transcript every ~10\u00A0seconds; speaker auto-detected."],
+        [fa.FaMicrophone, "Record the talk", "Streamed live; text ~2\u00A0s after each pause."],
         [fa.FaListUl, "Claude fills intake", "Name, age, phone, allergies, medicines, reason, vitals."],
         [fa.FaPaperPlane, "Check & send", "Agree / Edit / Disagree. Save & send to doctor."],
       ]],
       ["Stage 2 · Doctor consultation", C.teal, [
         [fa.FaClipboardList, "Waiting list", "Reason, allergies and vitals at a glance."],
-        [fa.FaMicrophone, "Record consult", "Start, live transcript, Stop."],
-        [fa.FaNotesMedical, "Claude fills note", "Complaint, exam, diagnosis, treatment, medicines, tests, follow-up."],
-        [fa.FaFileSignature, "Review & sign", "Flagged first. Agree to all remaining. Sign."],
+        [fa.FaMicrophone, "Record consult", "Live text ~2\u00A0s after each pause. Stop: form appears instantly."],
+        [fa.FaNotesMedical, "Claude fills note", "Complaint, exam, diagnosis, treatment, meds, advice, tests, concerns, follow-up."],
+        [fa.FaFileSignature, "Verify & sign", "AI verifier + safety rules. Flagged first, then sign."],
       ]],
     ];
     const lh = 1.3;
@@ -179,11 +179,11 @@ async function icon(Comp, color, size = 256) {
         }
       }
     }
-    s.addShape(S.RECTANGLE, { x: 0.6, y: 4.38, w: 8.8, h: 0.6, fill: { color: C.tealTint }, line: { color: C.tealTint } });
+    s.addShape(S.RECTANGLE, { x: 0.6, y: 4.3, w: 8.8, h: 0.8, fill: { color: C.tealTint }, line: { color: C.tealTint } });
     s.addText([
-      { text: "After signing: ", options: { bold: true, color: C.teal } },
-      { text: "follow-up booking and billing reach the staff queue. Nothing reaches the record or the queues until the doctor signs.", options: { color: C.ink } },
-    ], { x: 0.8, y: 4.38, w: 8.4, h: 0.6, fontFace: BODY, fontSize: 11, valign: "middle", margin: 0 });
+      { text: "Verified draft: ", options: { bold: true, color: C.teal } },
+      { text: "a second AI agent checks every item against the transcript (fix / flag / drop), then deterministic rules check the source turn, date maths and fee match. It can remove orders, never add them. A missing follow-up prompts the doctor. Nothing reaches the record or queues until the doctor signs.", options: { color: C.ink } },
+    ], { x: 0.8, y: 4.3, w: 8.4, h: 0.8, fontFace: BODY, fontSize: 10, valign: "middle", margin: 0 });
     footer(s, 4);
   }
 
@@ -196,10 +196,10 @@ async function icon(Comp, color, size = 256) {
     const cards = [
       [fa.FaUserTag, "Attribution", "A statement belongs to the person it describes. A relative's penicillin allergy stays the relative's."],
       [fa.FaAllergies, "Three allergy states", "Present, denied or unknown — never collapsed. \"I don't know\" is not \"no allergies\"."],
-      [fa.FaBan, "No invented orders", "Tests only when the doctor asks. A diagnosis alone never creates an order. Proposed tests create no charge."],
+      [fa.FaBan, "No invented orders", "Tests only when the doctor asks. The verifier can drop an order but never add one. Proposed tests create no charge."],
       [fa.FaHistory, "Given vs planned", "Treatment done today is kept apart from the plan. \"Two weeks\" becomes a date from the local visit date."],
-      [fa.FaLink, "Source-linked", "Every item keeps its speaker, original phrase and translation. One tap on View source."],
-      [fa.FaFileSignature, "Doctor signs", "Flagged items need an explicit decision. Sign twice or retry: exactly one note, task and invoice."],
+      [fa.FaLink, "Source-linked", "Every item keeps its speaker, phrase and translation; a rule checks its source turn. One tap on View source."],
+      [fa.FaFileSignature, "Doctor signs", "Flagged items need a decision; a missing follow-up prompts the doctor. Retries: exactly one note, task, invoice."],
     ];
     const w = 2.75, h = 1.5, gx = 0.275, gy = 0.25;
     for (let i = 0; i < cards.length; i++) {
@@ -279,13 +279,13 @@ async function icon(Comp, color, size = 256) {
       s.addText(d, { x: x + 0.18, y: y + 0.7, w: w - 0.32, h: h - 0.78, fontFace: BODY, fontSize: 10, color: dc, margin: 0, valign: "top" });
     };
     // main row
-    await box(0.6, 1.55, 2.6, 1.55, fa.FaMobileAlt, "Flutter app", "iPhone + web. Front desk intake, doctor consult, staff queue. Live transcript as you talk.");
-    await box(3.7, 1.55, 2.6, 1.55, fa.FaServer, "Node + Express API", "Takes 10-second audio chunks. Role checks; approval is idempotent.", C.teal, C.white, "D5ECE8", C.teal);
+    await box(0.6, 1.55, 2.6, 1.55, fa.FaMobileAlt, "Flutter app", "One app for mobile and web: front desk, doctor and staff. Live transcript as you talk.");
+    await box(3.7, 1.55, 2.6, 1.55, fa.FaServer, "Node + Express API", "Audio streams in over a WebSocket. Role checks; approval is idempotent.", C.teal, C.white, "D5ECE8", C.teal);
     await box(6.8, 1.55, 2.6, 1.55, fa.FaDatabase, "Postgres", "Patient → Encounter (intake, consult) → Turn → Form item → Action.");
     for (const x of [3.22, 6.32]) s.addShape(S.LINE, { x, y: 2.32, w: 0.46, h: 0, line: { color: C.tealMid, width: 2, endArrowType: "triangle", beginArrowType: "triangle" } });
     // providers
-    await box(0.6, 3.5, 4.3, 1.2, fa.FaWaveSquare, "Chunked speech-to-text", "Gemini 4 Hydrogen via OpenRouter, one 10 s chunk at a time; speaker auto-detected. Sarvam also supported.");
-    await box(5.1, 3.5, 4.3, 1.2, fa.FaBrain, "Drafting: Claude Sonnet 5.5", "Structured outputs fill the intake form and consult note. Strict attribution, allergy and given-vs-planned rules.");
+    await box(0.6, 3.5, 4.3, 1.2, fa.FaWaveSquare, "Live speech-to-text", "Gemini 3.1 Flash-Lite via OpenRouter. ~$0.0004 per utterance, about ₹4 per 10-minute visit.");
+    await box(5.1, 3.5, 4.3, 1.2, fa.FaBrain, "Claude Sonnet + Haiku", "Sonnet drafts the form and a verifier agent checks it; Haiku runs the live preview.");
     s.addShape(S.LINE, { x: 5.0, y: 3.12, w: 0, h: 0.36, line: { color: C.tealMid, width: 2, endArrowType: "triangle" } });
     s.addShape(S.LINE, { x: 2.75, y: 3.3, w: 4.5, h: 0, line: { color: C.tealMid, width: 1.25, dashType: "dash" } });
     s.addShape(S.LINE, { x: 2.75, y: 3.3, w: 0, h: 0.18, line: { color: C.tealMid, width: 1.25, dashType: "dash" } });
@@ -293,7 +293,7 @@ async function icon(Comp, color, size = 256) {
     // demo badge
     s.addText([
       { text: "Demo mode  ", options: { bold: true, color: C.amberDark } },
-      { text: "No API keys? It still runs: rule-based drafting + the scripted two-stage visit.", options: { color: C.ink } },
+      { text: "No API keys? It still runs: scripted two-stage visit + rules engine.", options: { color: C.ink } },
     ], { x: 0.6, y: 4.84, w: 8.8, h: 0.22, fontFace: BODY, fontSize: 9.5, margin: 0, valign: "middle" });
     footer(s, 7);
   }
@@ -306,11 +306,11 @@ async function icon(Comp, color, size = 256) {
     title(s, "Dependencies, risks, mitigations");
     const hdr = (t) => ({ text: t, options: { bold: true, color: C.white, fill: { color: C.teal }, fontSize: 10.5 } });
     const rows = [
-      ["Tamil speech accuracy (Gemini / Sarvam)", "Misheard names, doses; code-mixed Tanglish", "Original shown beside translation; unclear quantities flagged; Sarvam as alternative"],
-      ["LLM extraction (Claude)", "Invented orders, wrong-person allergies", "Strict rules, every item source-linked, doctor must sign; answer-key tests"],
+      ["Speech-to-text: Gemini 3.1 Flash-Lite (OpenRouter)", "Misheard names, doses; code-mixed Tanglish", "Original beside translation; unclear quantities flagged. ~₹4 per 10-min visit"],
+      ["Claude Sonnet (draft + verifier), Haiku (preview)", "Invented orders, wrong-person allergies", "Verifier drops, never adds; source-turn, date and fee rules; doctor signs"],
       ["Clinic & participant consent", "Someone declines recording", "Consent per participant before the mic opens; manual-note path"],
       ["Data handling — DPDP Act 2023", "Sensitive health data, third-party processing", "Role + clinic access, encryption, no audio/transcripts in logs; agree retention and provider terms before pilot"],
-      ["Clinic fee list", "Missing or ambiguous fee", "Flagged for staff; amount confirmed before invoice"],
+      ["Node/Express + Postgres; one Flutter app", "No keys or provider outage", "Keyless demo mode: scripted visit + rules engine; fees matched to clinic list"],
       ["Doctor adoption", "Review feels like extra work", "Flagged items first, one tap to accept; measure time saved"],
     ];
     const data = [[hdr("Depends on"), hdr("Risk"), hdr("Mitigation")]].concat(rows.map((r, i) => r.map((c, j) => ({
@@ -324,13 +324,13 @@ async function icon(Comp, color, size = 256) {
   {
     const s = pres.addSlide();
     s.background = { color: C.bg };
-    kicker(s, "Success metrics");
+    kicker(s, "Success metrics & evidence");
     title(s, "How we'll know it works");
     const stats = [
       ["30%", "less combined time", "Doctor review + staff entry vs manual entry, same scripted visit"],
       ["0", "missed approved tasks", "Every approved follow-up and charge reaches the front desk"],
       ["0", "invented orders or wrong-patient allergies", "Every signed item has a source turn or a clinician addition"],
-      ["5", "scripted visits vs answer key", "Clinician-reviewed; includes negation, overlap, conditional test, vague date"],
+      ["5/5", "scripted visits match the clinical answer key", "Negation, relative's allergy, conditional tests, vague follow-up"],
     ];
     const w = 2.0, gap = 0.27;
     for (let i = 0; i < 4; i++) {
@@ -343,8 +343,8 @@ async function icon(Comp, color, size = 256) {
     }
     s.addShape(S.RECTANGLE, { x: 0.6, y: 4.3, w: 8.8, h: 0.65, fill: { color: C.tealTint }, line: { color: C.tealTint } });
     s.addText([
-      { text: "Also tested: ", options: { bold: true, color: C.teal } },
-      { text: "stop before signing → no new records. Sign twice + one failed billing write → after retry, exactly one note, one task, one invoice. A first-time attendant completes intake and checkout without coaching.", options: { color: C.ink } },
+      { text: "Evidence: ", options: { bold: true, color: C.teal } },
+      { text: "end-to-end tests pass in live and keyless mode. Stop before signing → no new records. Sign twice + one failed billing write → after retry, exactly one note, one task, one invoice.", options: { color: C.ink } },
     ], { x: 0.8, y: 4.3, w: 8.4, h: 0.65, fontFace: BODY, fontSize: 10.5, valign: "middle", margin: 0 });
     footer(s, 9);
   }
@@ -358,7 +358,7 @@ async function icon(Comp, color, size = 256) {
     const phases = [
       ["PILOT", "1 clinic, 1 doctor", "Chennai GP clinic, Tamil + English. Validate with one doctor and one assistant."],
       ["EXPAND", "Tamil + English GP clinics", "Same workflow, more clinics. Specialty templates for local test names."],
-      ["LANGUAGES", "More of India", "Add languages via Sarvam's 22 Indic languages, starting with high-demand states."],
+      ["LANGUAGES", "More of India", "Add more Indic languages, starting with high-demand states."],
       ["INTEGRATE", "Connect the ecosystem", "ABDM / ABHA health records, lab orders, UPI payments."],
     ];
     const w = 2.0, gap = 0.27, ly = 1.85;
@@ -404,7 +404,10 @@ async function icon(Comp, color, size = 256) {
       { text: "Clinic Voice", options: { bold: true, color: C.white, fontFace: HEAD, fontSize: 20 } },
       { text: "   the visit note that writes itself.", options: { italic: true, color: "F8D48A", fontFace: HEAD, fontSize: 16 } },
     ], { x: 0.6, y: 4.3, w: 8.8, h: 0.45, margin: 0, valign: "middle" });
-    s.addText("Team Clinic Voice   ·   Thank you", { x: 0.6, y: 4.85, w: 8.8, h: 0.3, fontFace: BODY, fontSize: 10, color: "9FC9C3", margin: 0 });
+    s.addText([
+      { text: "github.com/udayaugustin/clinic-voice", options: { bold: true, color: "F8D48A", hyperlink: { url: "https://github.com/udayaugustin/clinic-voice" } } },
+      { text: "   ·   Team Clinic Voice   ·   Thank you" },
+    ], { x: 0.6, y: 4.85, w: 8.8, h: 0.3, fontFace: BODY, fontSize: 10, color: "9FC9C3", margin: 0 });
   }
 
   await pres.writeFile({ fileName: OUT });

@@ -18,3 +18,4 @@ _Users_*
 # local caches and render output
 node-compile-cache/
 demo-video/
+playwright_chromiumdev_profile-*/
